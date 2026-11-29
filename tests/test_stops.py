@@ -382,25 +382,41 @@ def test_calibrate_can_be_called_off_before_anything_moves(home):
     assert watch.enabled == 0 and not (home / "calibration" / "box.json").exists()
 
 
-def test_calibrate_only_one_module_again(home, capsys):
+def test_calibrate_one_module_first_and_the_rest_after(home, capsys):
     bus, servos, clock = board_of_modules([1500.0] * 4)
-    hooks, _ = box_hooks(bus, ["", "II"])
-    assert run("calibrate", "--port", "/dev/box", "--only", "switch", hooks=hooks)[0] == 2
-    assert "Calibrate all four first" in capsys.readouterr().err
+    watch = Watch(bus)
+    hooks, prompts = box_hooks(watch, ["", "5"])
     assert run("calibrate", "--port", "/dev/box", "--only", "lever", hooks=hooks)[0] == 2
 
-    bus.closed = False
-    hooks, _ = box_hooks(bus, ["", "II", "OPEN", "4", "5"])
-    assert run("calibrate", "--port", "/dev/box", hooks=hooks)[0] == 0
+    # The cautious first run: one module, and nothing else is touched.
+    code, text = run("calibrate", "--port", "/dev/box", "--only", "slider", hooks=hooks)
+    assert code == 0 and "Finding the hard stops of: slider." in text
+    assert "Still to calibrate: switch, dial, plunger. Run 'lebox calibrate --only switch dial plunger'." in text
+    assert "not calibrated" not in text
+    assert all(servos[servo_id].offset == 0 for servo_id in (1, 2, 3)) and servos[4].offset != 0
     first = Calibration.load(home / "calibration" / "box.json")
+    assert list(first.modules) == ["slider"]
 
+    # Until the rest is done, commands that need the whole board say what is missing.
+    bus.closed = False
+    assert run("monitor", "--port", "/dev/box", "--once", hooks=hooks)[0] == 1
+    assert "has no entry for: switch, dial, plunger" in capsys.readouterr().err
+
+    bus.closed = False
+    hooks, prompts = box_hooks(bus, ["", "II", "OPEN", "4"])
+    code, text = run("calibrate", "--port", "/dev/box", "--only", "switch", "dial", "plunger", hooks=hooks)
+    assert code == 0 and "Every module is parked mid-travel" in text
+    whole = Calibration.load(home / "calibration" / "box.json")
+    assert whole.modules["slider"] == first.modules["slider"] and set(whole.modules) == {"switch", "dial", "plunger", "slider"}
+
+    # One module again later: answered the other way round, its scale turns over.
     bus.closed = False
     hooks, prompts = box_hooks(bus, ["", "1"])
     code, text = run("calibrate", "--port", "/dev/box", "--only", "slider", hooks=hooks)
-    assert code == 0 and len(prompts) == 2 and "Finding the hard stops of: slider." in text
+    assert code == 0 and len(prompts) == 2
     again = Calibration.load(home / "calibration" / "box.json")
-    assert again.modules["dial"] == first.modules["dial"]
-    assert again.modules["slider"].raw_lo == pytest.approx(first.modules["slider"].raw_hi, abs=2)
+    assert again.modules["dial"] == whole.modules["dial"]
+    assert again.modules["slider"].raw_lo == pytest.approx(whole.modules["slider"].raw_hi, abs=2)
 
 
 def test_a_failed_calibration_saves_nothing_and_says_why(home, capsys):

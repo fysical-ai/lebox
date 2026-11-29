@@ -86,6 +86,13 @@ def open_session(args: argparse.Namespace, hooks: Hooks, need_calibration: bool 
             f"no calibration at {path}. Run 'lebox calibrate --port {args.port}' first "
             "(add --bench for loose servos that are not in the box yet)."
         )
+    if calibration is not None and need_calibration:
+        missing = [spec.name for spec in DEFAULT_MODULES if spec.name not in calibration.modules]
+        if missing:
+            raise CalibrationError(
+                f"the calibration at {path} has no entry for: {', '.join(missing)}. "
+                f"Run 'lebox calibrate --port {args.port} --only {' '.join(missing)}'."
+            )
     bus = (hooks.open_bus or _open_real_bus)(args.port)
     if calibration is not None and need_calibration:
         stale = calibration.stale_offsets(bus)
@@ -427,11 +434,10 @@ def _calibrate(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     session = open_session(args, hooks, need_calibration=False)
     bus = session.bus
     try:
-        keep = None
-        if args.only and len(specs) < len(DEFAULT_MODULES):
-            keep = session.calibration
-            if keep is None or keep.bench or keep.nominal:
-                raise UsageError("--only keeps the other modules from an earlier 'lebox calibrate'; there is none yet. Calibrate all four first.")
+        # With --only, the other modules keep what an earlier 'lebox calibrate' found for them, if there was one.
+        keep = session.calibration if args.only else None
+        if keep is not None and (keep.bench or keep.nominal):
+            keep = None
         out.write(
             f"Finding the hard stops of: {', '.join(spec.name for spec in specs)}.\n"
             f"One module at a time creeps to each end of its travel until it meets the stop, and lets go.\n"
@@ -480,10 +486,15 @@ def _calibrate(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
                 f"{spec.name:<9}{spec.servo_id:>3}{entry.raw_lo:>9}{entry.raw_hi:>10}{entry.travel_ticks:>8}"
                 f"{spec.expected_travel_ticks:>8.0f}{torque:>9}\n"
             )
+        missing = [spec.name for spec in DEFAULT_MODULES if spec.name not in calibration.modules]
         for problem in problems:
-            out.write(f"Check: {problem}\n")
+            if not any(problem.startswith(f"{name}: not calibrated") for name in missing):
+                out.write(f"Check: {problem}\n")
         out.write(f"Saved to {path}\n")
-        out.write("Every module is parked mid-travel with torque off. Check the scales with 'lebox monitor'.\n")
+        if missing:
+            out.write(f"Still to calibrate: {', '.join(missing)}. Run 'lebox calibrate --only {' '.join(missing)}'.\n")
+        else:
+            out.write("Every module is parked mid-travel with torque off. Check the scales with 'lebox monitor'.\n")
         return 0
     finally:
         bus.close()
