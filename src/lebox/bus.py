@@ -63,6 +63,17 @@ class ServoBus(Protocol):
 
     def write_id(self, servo_id: int, new_id: int) -> None: ...
 
+    def read_offset(self, servo_id: int) -> int:
+        """The stored encoder offset: the servo reports its true angle minus this, in one turn."""
+
+    def write_offset(self, servo_id: int, offset: int) -> None:
+        """Store the encoder offset (-2047..2047). Torque must be off."""
+
+    def read_position_limits(self, servo_id: int) -> tuple[int, int]:
+        """The stored lowest and highest position the servo accepts as a goal."""
+
+    def write_position_limits(self, servo_id: int, low: int, high: int) -> None: ...
+
     def read_status(self, servo_id: int) -> ServoStatus: ...
 
     def close(self) -> None:
@@ -72,6 +83,9 @@ class ServoBus(Protocol):
 @dataclass
 class SimServo:
     position: float
+    """Where the element is, in counts on a scale that does not wrap. The encoder
+    reports it less ``offset``, within one turn, so a travel that straddles the
+    encoder's wrap point can be simulated by placing the stops across 0 or 4096."""
     stop_a: float = 0.0
     stop_b: float = TICKS_PER_REV - 1.0
     torque: bool = False
@@ -84,6 +98,17 @@ class SimServo:
     """Below this torque limit the simulated motor cannot overcome friction."""
     speed: float = 3000.0
     """Counts per second when driving."""
+    offset: int = 0
+    """Stored encoder offset."""
+    position_limits: tuple[int, int] = (0, TICKS_PER_REV - 1)
+    """Stored goal limits; a goal outside them is clamped, as on the real servo."""
+    tight: tuple[float, float, int] | None = None
+    """A tight stretch of the travel: (from, to, torque limit needed to get through it)."""
+
+    @property
+    def reported(self) -> float:
+        """What the encoder says: the position less the offset, within one turn."""
+        return (self.position - self.offset) % TICKS_PER_REV
 
     @property
     def limits(self) -> tuple[float, float]:
@@ -151,13 +176,13 @@ class SimBus:
     def read_position(self, servo_id: int) -> int:
         servo = self._servo(servo_id)
         noise = self._random.uniform(-self._noise, self._noise) if self._noise else 0.0
-        return round(servo.position + noise)
+        return round(servo.reported + noise) % TICKS_PER_REV
 
     def set_torque(self, servo_id: int, enabled: bool) -> None:
         servo = self._servo(servo_id)
         servo.torque = bool(enabled)
         if enabled and servo.goal is None:
-            servo.goal = servo.position
+            servo.goal = servo.reported
 
     def torque_enabled(self, servo_id: int) -> bool:
         return self._servo(servo_id).torque
@@ -185,6 +210,26 @@ class SimBus:
             raise BusError(f"id {new_id} is already taken on this bus")
         del self._servos[servo_id]
         self._servos[new_id] = servo
+
+    def read_offset(self, servo_id: int) -> int:
+        return self._servo(servo_id).offset
+
+    def write_offset(self, servo_id: int, offset: int) -> None:
+        servo = self._servo(servo_id)
+        if isinstance(offset, bool) or not isinstance(offset, int) or abs(offset) > MAX_OFFSET:
+            raise BusError(f"encoder offset must be a whole number from -{MAX_OFFSET} to {MAX_OFFSET}, got {offset!r}")
+        if servo.torque:
+            raise BusError(f"servo {servo_id}: torque must be off to change the encoder offset")
+        servo.offset = offset
+        servo.goal = None
+
+    def read_position_limits(self, servo_id: int) -> tuple[int, int]:
+        return self._servo(servo_id).position_limits
+
+    def write_position_limits(self, servo_id: int, low: int, high: int) -> None:
+        if not 0 <= low < high < TICKS_PER_REV:
+            raise BusError(f"position limits must satisfy 0 <= low < high <= {TICKS_PER_REV - 1}, got {low} and {high}")
+        self._servo(servo_id).position_limits = (int(low), int(high))
 
     def read_status(self, servo_id: int) -> ServoStatus:
         servo = self._servo(servo_id)
@@ -214,8 +259,19 @@ class SimBus:
                 continue
             low, high = servo.limits
             step = servo.speed * dt
-            delta = servo.goal - servo.position
-            servo.position = min(high, max(low, servo.position + max(-step, min(step, delta))))
+            goal = min(servo.position_limits[1], max(servo.position_limits[0], servo.goal))
+            delta = goal - servo.reported
+            target = min(high, max(low, servo.position + max(-step, min(step, delta))))
+            if servo.tight is not None and servo.torque_limit < servo.tight[2]:
+                # Not enough torque for the tight stretch: stop at its edge, or stay put inside it.
+                tight_from, tight_to = min(servo.tight[:2]), max(servo.tight[:2])
+                if servo.position <= tight_from:
+                    target = min(target, tight_from)
+                elif servo.position >= tight_to:
+                    target = max(target, tight_to)
+                else:
+                    target = servo.position
+            servo.position = target
 
     def power_cycle(self) -> None:
         """Switch the supply off and on: torque off, working limits reload from the stored caps."""
@@ -247,6 +303,10 @@ class SimBus:
         servo = self._servo(servo_id)
         low, high = servo.limits
         servo.position = min(high, max(low, raw))
+
+
+MAX_OFFSET = 2047
+"""The encoder offset is stored as sign and 11 bits."""
 
 
 def _permille(value: int) -> int:
