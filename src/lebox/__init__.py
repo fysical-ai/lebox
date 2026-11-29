@@ -7,6 +7,7 @@ from .codes import codes_for, task_from_codes
 from .episode import Episode, run_episode
 from .modules import DEFAULT_MODULES, Marking, ModuleError, ModuleSpec
 from .motion import Clock, MotionError, MotionSettings, SimClock, StallError, drive
+from .session import BoxOptions, BoxSession, Planned, SessionError, plan_moves, plan_suite, plan_task
 from .scorer import OUTCOMES, Result, ScoreError, Scorer, score
 from .stops import StopResult, StopSettings, StopsError, calibrate_board, find_stops
 from .suite import Suite, load_suite, run_suite, summarise
@@ -17,6 +18,8 @@ __version__ = "0.0.1"
 
 __all__ = [
     "Board",
+    "BoxOptions",
+    "BoxSession",
     "BusError",
     "Calibration",
     "CalibrationError",
@@ -38,6 +41,7 @@ __all__ = [
     "ScoreError",
     "Scorer",
     "ServoBus",
+    "SessionError",
     "ServoStatus",
     "SimBus",
     "SimClock",
@@ -58,6 +62,9 @@ __all__ = [
     "load_builtin",
     "load_suite",
     "load_trace",
+    "plan_moves",
+    "plan_suite",
+    "plan_task",
     "run_episode",
     "run_suite",
     "save_trace",
