@@ -123,10 +123,14 @@ class BoxSession:
         save_traces: bool = True,
         resume: bool = False,
         hz: float = 30.0,
+        score_clock: Clock | None = None,
     ):
         self.board = board
         self.out = Path(out_dir)
         self._clock = clock or Clock()
+        # Resets run on ``clock``; episodes are timed on ``score_clock``. They differ only for a
+        # simulated box inside a real robot loop: its servos move in simulated time, the robot in real time.
+        self._score_clock = score_clock or self._clock
         self._settings = settings
         self._varied = varied_wording
         self._save_traces = save_traces
@@ -214,7 +218,7 @@ class BoxSession:
             raise SessionError("begin() an episode before go()")
         if self._origin is not None:
             raise SessionError("this episode is already being scored")
-        self._origin = self._clock.now()
+        self._origin = self._score_clock.now()
         self.sample()
         if threaded:
             self._stop.clear()
@@ -225,7 +229,7 @@ class BoxSession:
         """Read the box once and score the reading. Returns whether the episode has ended."""
         if self._scorer is None or self._origin is None:
             raise SessionError("go() before sample()")
-        t = self._clock.now() - self._origin
+        t = self._score_clock.now() - self._origin
         values = self.board.values()
         with self._lock:
             if self._snapshot is not None and self._snapshot.done:
@@ -259,6 +263,14 @@ class BoxSession:
             self._thread.join(timeout=2.0)
             self._thread = None
 
+    def result(self) -> Result:
+        """How the episode in progress stands, without ending it on file. Stops the background reading."""
+        if self._planned is None or self._scorer is None:
+            raise SessionError("there is no episode in progress")
+        self._halt()
+        with self._lock:
+            return self._scorer.result()
+
     def end(self, abort_reason: str | None = None, extra: Mapping | None = None) -> dict:
         """End the episode: stop reading, score it, save the record and the trace, and return the record.
 
@@ -269,7 +281,7 @@ class BoxSession:
             raise SessionError("there is no episode to end")
         self._halt()
         if self._origin is None:
-            self._origin = self._clock.now()
+            self._origin = self._score_clock.now()
             self.sample()
         if self._failure is not None and abort_reason is None:
             abort_reason = f"lost contact with the box: {self._failure}"
@@ -392,6 +404,7 @@ class BoxOptions:
                 bus.write_torque_cap(spec.servo_id, 300)
             bus.power_cycle()
             clock: Clock = SimClock(bus)
+            score_clock: Clock | None = Clock()
         else:
             if not self.port:
                 raise SessionError("give the serial port of the LeBox servo adapter (port), or sim=true for a dry run")
@@ -409,8 +422,8 @@ class BoxOptions:
             if stale:
                 bus.close()
                 raise CalibrationError("the calibration no longer fits the servos: " + "; ".join(stale) + ". Run 'lebox calibrate' again.")
-            clock = Clock()
+            clock, score_clock = Clock(), None
         return BoxSession(
             Board(bus, calibration), plan, self.out, clock, settings,
-            varied_wording=self.wording == "varied", resume=self.resume_results,
+            varied_wording=self.wording == "varied", resume=self.resume_results, score_clock=score_clock,
         )

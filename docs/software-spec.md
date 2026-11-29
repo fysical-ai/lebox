@@ -101,6 +101,15 @@ timeout_s: 30
 - `lebox calibrate` finds the hard stops on the assembled box (see the calibration section). Further registers used: stored position limits (9, 11) and the stored encoder offset (31, sign in bit 11). The driver assumes the servo reports its true angle minus the offset, as LeRobot's does; the routine checks that the reading really lands on half a turn before it drives anything.
 - Not yet done from the rules above: approaching from the same side.
 
+## LeRobot link, as implemented (29 Nov)
+Guide: `docs/lerobot.md`. Package: `lerobot_strategy_lebox/` in this repository, a distribution of its own because LeRobot discovers strategies by distribution name.
+
+- `session.py` (core, no LeRobot needed): `BoxSession` gives a control loop that belongs to someone else the three things LeBox does around an episode: `begin()` resets the box, `go()` starts scoring, `end()` writes the record and the trace. The box is read on its own thread (30 a second) so a slow serial adapter cannot hold up the robot's loop. Records have the format of `lebox suite run`, so `lebox suite report` reads them. A run can be resumed. Plans: a suite, one task, or the 52 single moves between standard states.
+- `lerobot-rollout --strategy.type=lebox`: modelled on LeRobot's episodic strategy. Per episode: arm back to its start-up pose, box reset, `engine.set_task(instruction)`, fresh policy state, policy loop until the box says the episode is over. A dataset is optional; when one is recorded every frame carries `lebox.state`. A failed reset is recorded as `aborted`; three in a row stop the run.
+- `lebox-record`: LeRobot's own `record()` with its `record_loop` wrapped from outside, so every `lerobot-record` flag and all of its dataset handling are reused. The wrapper adds a short unrecorded phase to take the arm clear, the box reset, the per-episode instruction, and a watcher that ends the loop when the box sees the task done. Failed demonstrations are asked for again. Because it wraps a private function it refuses any LeRobot version other than 0.7.
+- Scoring change made for real-time use: a wait or a hold that lasts right up to the time limit now counts. Readings never land exactly on the limit, so the last one before it stands until then. Without this the control task `W10` would have failed on a real box at any sampling rate.
+- A policy has to be language-conditioned to take the standard test, since 37 tasks share four modules and only the instruction tells them apart.
+
 ## Reset
 The start state belongs to the task (fixed or sampled); `lebox home set` captures a default base environment. Sequence: confirm arm parked clear -> torque on, capped -> drive each module to target, always approaching from the same side -> verify -> torque off -> confirm it stayed -> log actual start. A stall during reset stops and flags the episode.
 
@@ -111,15 +120,15 @@ The start state belongs to the task (fixed or sampled); `lebox home set` capture
 1. `Board` + `monitor`, plus a simulated board for development without hardware. **Done, simulated board only.**
 2. Feetech bus driver, then `calibrate`, `move`, `reset`, `selftest` (reset repeatability is a paper result). **Written and passing on the simulator; first hardware run pending.** Calibration: the bench version for loose servos and the stop-finding version for the assembled box are both written; neither has run on hardware.
 3. Tasks + scorer. **Done on the simulated board**; testing by hand on the real box follows the driver.
-4. `lebox-record`.
-5. Rollout strategy.
+4. `lebox-record`. **Written against LeRobot 0.7.0 (29 Nov); tested with stand-ins, not with a real arm.**
+5. Rollout strategy. **The same.**
 6. `report`, then the overnight sweep over checkpoints.
 
 Steps 1-3 need neither the arm nor a policy.
 
 ## Open items
-1. Pick and pin the LeRobot version; decide whether the bus driver wraps LeRobot's motor bus class or the Feetech SDK directly.
-2. Confirm in the first test that strategy-owned dataset columns stay out of the policy's inputs.
+1. LeRobot version: pinned to 0.7 (`lerobot>=0.7.0,<0.8`), which needs Python 3.12. The bus driver speaks the Feetech protocol itself and does not use LeRobot's motor bus.
+2. Strategy-owned dataset columns: `lebox.state` is declared through `extra_dataset_features()` and is not an `observation.*` key; in LeRobot 0.7 such columns are merged into the dataset's features only, and the policy is fed from the robot's observation. Still to confirm on a recorded dataset.
 3. Confirm the Feetech register behaviour in safety rule 1 on a loose servo.
 4. Valve stop lug: confirm on the printed handle that it is at least about 3 x 3 mm and solid (see "Load on the printed stops"). Measure how the torque limit relates to real torque.
 5. Whether success should also require the arm to have let go or returned to park.

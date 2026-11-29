@@ -13,7 +13,9 @@ from lebox.task import find_task
 
 
 def open_sim(tmp_path, **options):
-    return BoxOptions(sim=True, out=str(tmp_path / "run"), **options).open()
+    session = BoxOptions(sim=True, out=str(tmp_path / "run"), **options).open()
+    session._score_clock = session._clock  # these tests play episodes in simulated time
+    return session
 
 
 def play(session, moves=(), seconds=30.0, dt=0.05):
@@ -202,7 +204,7 @@ def test_a_box_that_goes_quiet_ends_the_episode_as_aborted(tmp_path):
     def dead(*args, **kwargs):
         raise BusError("no servo with id 1 answered")
 
-    session._clock = type("Wall", (), {"now": staticmethod(time.monotonic), "sleep": staticmethod(time.sleep)})()
+    session._score_clock = type("Wall", (), {"now": staticmethod(time.monotonic), "sleep": staticmethod(time.sleep)})()
     session._hz = 500.0
     session.go()
     session.board.values = dead
@@ -212,6 +214,23 @@ def test_a_box_that_goes_quiet_ends_the_episode_as_aborted(tmp_path):
     assert session.done
     record = session.end()
     assert record["result"]["outcome"] == "aborted" and "lost contact with the box" in record["result"]["abort_reason"]
+
+
+def test_a_simulated_box_in_a_real_loop_is_timed_on_the_wall_clock(tmp_path):
+    # A dry run: no box connected, the robot's loop runs in real time. Resets still happen in simulated time.
+    session = BoxOptions(sim=True, out=str(tmp_path / "dry"), task="W2").open()
+    session.begin()
+    session.go()
+    assert session.result().outcome != "success"  # looked at before the wait is over
+    session.discard()
+    session.begin()
+    session.go()
+    deadline = time.monotonic() + 5.0
+    while not session.done and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert session.result().success  # nothing moved for the whole two seconds
+    assert session.end()["result"]["duration_s"] == pytest.approx(2.0, abs=0.4)
+    session.close()
 
 
 def test_options_say_what_is_wrong(tmp_path, monkeypatch):

@@ -1,0 +1,138 @@
+# LeBox with LeRobot
+
+Two commands connect LeBox to [LeRobot](https://github.com/huggingface/lerobot):
+
+| Command | What it does |
+|---|---|
+| `lebox-record` | You teleoperate; the box sets up each demonstration, reads out the instruction and stops the recording when the task is done |
+| `lerobot-rollout --strategy.type=lebox` | A trained policy plays LeBox tasks; the box resets itself and scores every episode |
+
+Both are in the package `lerobot_strategy_lebox`, in this repository. It is written against LeRobot 0.7.0 and tested with stand-ins for the robot and the policy. **It has not yet run with a real arm and box.**
+
+## Install
+
+LeRobot needs Python 3.12 or newer. In the environment where LeRobot is installed, from the root of this repository:
+
+```bash
+pip install -e . -e ./lerobot_strategy_lebox
+```
+
+LeRobot finds the strategy by the package's name; nothing else has to be configured. Check with:
+
+```bash
+lerobot-rollout --strategy.type=lebox --help | grep strategy.port
+```
+
+## Before the first run
+
+- The box is calibrated: `lebox calibrate --port <box port>` (see [box-day.md](box-day.md)).
+- You know both serial ports. The arm and the box each have their own servo adapter. Find them with `lebox ports`, unplugging one at a time. Below, the arm is on `/dev/ttyACM0`, the leader arm on `/dev/ttyACM2` and the box on `/dev/ttyACM1`.
+- The arm starts each run in a pose that is clear of the box. The strategy takes the arm back to that pose before every reset.
+
+## The policy never sees the box
+
+A policy's inputs are the robot's own observations: cameras and joint positions. The box's encoder readings go to the results folder, and into a dataset column of their own (`lebox.state`) that is not an observation. That is what makes the score independent of the policy.
+
+## The instruction decides the task
+
+Every episode has its own instruction, for example "Set the white slider to 3" or "Set the red plunger to 0, then set the black switch to II". The standard test runs 37 different tasks on the same four modules, so the policy has to act on the instruction: it needs to be a language-conditioned policy (SmolVLA and similar). A policy without language input, such as ACT, can only be trained for one task; test that with `--strategy.task`.
+
+## Recording demonstrations
+
+```bash
+lebox-record \
+    --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower \
+    --teleop.type=so101_leader --teleop.port=/dev/ttyACM2 --teleop.id=leader \
+    --dataset.repo_id=$HF_USER/lebox_moves \
+    --box.port=/dev/ttyACM1 --box.out=runs/record-moves
+```
+
+Add the camera and other `--robot.*` and `--dataset.*` flags exactly as for `lerobot-record`; every one of its flags works.
+
+Each demonstration goes like this:
+
+1. "Move the arm clear": a few seconds to take the arm off the modules (`--clear_time_s`, default 3). Not recorded.
+2. The box drives its modules to the start state and lets go.
+3. The instruction is read out and recording starts.
+4. The moment the box sees the task done, recording stops and the episode is saved with that instruction.
+
+A demonstration that did not complete the task is thrown away and asked for again, so the dataset holds successful episodes only. `--keep_failed=true` keeps them all. The keys are LeRobot's: right arrow ends the episode, left arrow records it again, Esc stops.
+
+What is recorded, by default: **every single move between two standard states of one tile**, 52 in all (6 for the switch, 20 for the valve, 6 for the plunger, 20 for the slider), in a shuffled order. These are the building blocks of the standard test's longer tasks. `--box.episodes=5` records each move five times (260 demonstrations).
+
+Other plans:
+
+```bash
+--box.task="C0 A2 D4 AS B0" --box.episodes=20     # one task, twenty times
+--box.task=slider_to_3 --box.episodes=50          # a built-in task or a task file
+--box.wording=varied                              # a different wording of the instruction each time
+```
+
+`--box.resume_results=true` together with LeRobot's `--resume=true` is meant to carry on an interrupted session, skipping the moves already in `--box.out`. That combination has not been tested.
+
+The flags `--dataset.num_episodes`, `--dataset.episode_time_s`, `--dataset.reset_time_s` and `--dataset.single_task` are set by the plan and the tasks; a value given for them is ignored.
+
+Then train with `lerobot-train` as usual.
+
+## Testing a policy
+
+One task:
+
+```bash
+lerobot-rollout --strategy.type=lebox \
+    --strategy.port=/dev/ttyACM1 --strategy.task="D1 > D3" --strategy.episodes=10 \
+    --strategy.out=runs/my_policy-d3 \
+    --policy.path=$HF_USER/my_policy \
+    --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower
+```
+
+The LeBox Standard Test (leave `--strategy.task` out):
+
+```bash
+lerobot-rollout --strategy.type=lebox \
+    --strategy.port=/dev/ttyACM1 --strategy.out=runs/my_policy-standard \
+    --policy.path=$HF_USER/my_policy \
+    --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower
+
+lebox suite report runs/my_policy-standard
+```
+
+Useful flags:
+
+| Flag | Meaning |
+|---|---|
+| `--strategy.levels=[single]` | only these levels of the test |
+| `--strategy.episodes=1` | episodes per task; one each is a quick pass (37 episodes) |
+| `--strategy.wording=varied` | alternative wordings instead of the plain sentence |
+| `--strategy.resume_results=true` | carry on a run that stopped, skipping the episodes already in `--strategy.out` |
+| `--strategy.park=false` | do not move the arm back to its start pose before each reset |
+| `--strategy.sim=true` | no box connected: a dry run of everything else. Every episode ends at its time limit |
+| `--dataset.repo_id=$HF_USER/rollout_my_policy` | also record the episodes as a LeRobot dataset, with the `lebox.state` column |
+
+Each episode:
+
+1. The arm goes back to its start pose.
+2. The box resets and lets go.
+3. The policy gets the whole instruction and acts.
+4. The box ends the episode: at success, or at the task's time limit (20 s per action for tasks written in step codes). The clock starts when the box lets go, so a slow first inference counts against the policy.
+
+Keys: right arrow (or `n`) ends the episode as aborted, left arrow (or `r`) runs it again, Esc (or `q`) stops the run.
+
+If a reset fails, most likely because the arm is still on a module, the episode is recorded as `aborted` and the run goes on. Three failed resets in a row stop the run.
+
+## What ends up where
+
+| Where | What |
+|---|---|
+| `<out>/results.jsonl` | one line per episode: task, instruction, start state, outcome, steps completed, times, which policy |
+| `<out>/traces/` | the box's encoder readings for every episode, about 30 a second |
+| the LeRobot dataset, if one is recorded | the robot's observations and actions; for rollouts also `lebox.state` |
+
+`lebox suite report <out>` prints success by level with 95 % intervals. `lebox score` re-scores a single trace against a task.
+
+## Not known until it runs on hardware
+
+- Whether the arm's park move always clears the box in time for the reset.
+- How long the box's readings take over your adapter. They are read on their own thread so that they cannot slow the robot's loop.
+- Whether three seconds is enough to take the arm clear when recording.
+- Anything about LeRobot's own behaviour with your cameras and policy; LeBox does not touch that.
