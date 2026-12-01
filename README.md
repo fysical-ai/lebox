@@ -209,7 +209,7 @@ lerobot-rollout --strategy.type=lebox --strategy.port=/dev/ttyACM1 --strategy.ou
 lebox suite report runs/my_policy
 ```
 
-[docs/lerobot.md](docs/lerobot.md) is the guide. Not yet run with a real arm and box.
+[docs/lerobot.md](docs/lerobot.md) is the guide. Recording has run with a real arm and box; testing a policy this way has not yet.
 
 ## On real servos
 
