@@ -176,6 +176,11 @@ class Scorer:
         elapsed = t - self._t0
         if elapsed > self.task.timeout_s + _EPSILON:
             # Past the timeout: the episode ended at the timeout, this sample is not part of it.
+            # Readings never land exactly on the timeout, so the last one before it stands until
+            # then: a wait or a hold that lasts right up to the limit still counts.
+            if self._final is not None:
+                while not self._done and self._advance(self.task.timeout_s, self._final):
+                    pass
             self._elapsed = self.task.timeout_s
             self._done = True
             return True

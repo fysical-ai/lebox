@@ -402,3 +402,19 @@ def test_movement_made_while_the_last_step_was_being_confirmed_still_counts(epis
     result = play(episode, DIAL_THEN_SLIDER, DIAL_OPEN + [(1.9, 2.3, "slider", 3.0)], duration=70.0)
     assert result.outcome == "partial"  # not no_contact: the slider did move during this step
     assert (result.steps_completed, result.failed_step) == (1, 1)
+
+
+def test_a_wait_that_lasts_right_up_to_the_time_limit_counts_at_any_sampling_rate():
+    # On a real box readings come at uneven moments and never exactly on the limit.
+    from lebox import Sample, score
+    from lebox.task import find_task
+
+    still = {"switch": 0.0, "dial": 50.0, "plunger": 2.0, "slider": 3.0}
+    wait = find_task("W10")
+    times = [index * 0.0333 for index in range(302)]  # the last reading before the limit is at 9.99 s
+    assert times[300] < 10.0 < times[301]
+    result = score(wait, [Sample(t, still) for t in times])
+    assert result.outcome == "success" and result.duration_s == 10.0
+    # A move during the wait is still caught.
+    moved = [Sample(t, {**still, "slider": 4.0} if t > 5.0 else still) for t in times]
+    assert score(wait, moved).outcome == "side_effect"

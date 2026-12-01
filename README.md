@@ -47,7 +47,8 @@ Early. The host software runs end to end on a simulated board. The driver for re
 | Scorer and trace files | done |
 | `lebox task list`, `show`, `check` and `lebox score` | done |
 | `lebox task run`: reset, then score an episode live | done on the simulator |
-| `lebox-record` and the `lerobot-rollout` strategy | not started |
+| `lebox-record` (LeRobot 0.7) | works with a real SO-101 arm, camera and box |
+| `lerobot-rollout --strategy.type=lebox` (LeRobot 0.7) | written; tested with stand-ins for the robot and policy, not yet run with a real arm |
 
 The design is in [docs/software-spec.md](docs/software-spec.md).
 
@@ -189,6 +190,26 @@ slider_to_3: side_effect
 | `too_early` | the robot moved on before a wait was over |
 | `no_contact` | nothing moved |
 | `aborted` | the episode was stopped from outside |
+
+## With LeRobot
+
+The package `lerobot_strategy_lebox` in this repository connects LeBox to LeRobot 0.7. A policy's only inputs stay the robot's own cameras and joints; the box resets and scores from outside.
+
+```bash
+pip install -e . -e ./lerobot_strategy_lebox     # in LeRobot's environment (Python 3.12+)
+
+# record demonstrations: the box sets up each one and stops the recording when the task is done
+lebox-record --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower \
+    --teleop.type=so101_leader --teleop.port=/dev/ttyACM2 --teleop.id=leader \
+    --dataset.repo_id=$HF_USER/lebox_moves --box.port=/dev/ttyACM1
+
+# run the LeBox Standard Test with a trained policy
+lerobot-rollout --strategy.type=lebox --strategy.port=/dev/ttyACM1 --strategy.out=runs/my_policy \
+    --policy.path=$HF_USER/my_policy --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower
+lebox suite report runs/my_policy
+```
+
+[docs/lerobot.md](docs/lerobot.md) is the guide. Recording has run with a real arm and box; testing a policy this way has not yet.
 
 ## On real servos
 

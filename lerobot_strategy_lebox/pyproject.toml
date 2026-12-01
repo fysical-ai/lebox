@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# LeRobot imports every installed distribution whose name starts with
+# "lerobot_strategy_", which is what makes --strategy.type=lebox available.
+name = "lerobot_strategy_lebox"
+version = "0.0.1"
+description = "LeBox for LeRobot: a rollout strategy that resets and scores with the box, and a record command"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "lebox",
+    "lerobot[dataset]>=0.7.0,<0.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+lebox-record = "lerobot_strategy_lebox.record:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

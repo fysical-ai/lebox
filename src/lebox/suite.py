@@ -158,23 +158,12 @@ def run_suite(
                     scorer=scorer,
                     on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,
                 )
-                record = {
-                    "suite": suite.name,
-                    "version": suite.version,
-                    "level": item.level,
-                    "group": item.group,
-                    "code": item.code,
-                    "task": item.task.name,
-                    "standard": item.task.signature,
-                    "episode": number,
-                    "seed": seed,
-                    "wording": "varied" if varied_wording else "plain",
-                    "instruction": episode.instruction,
-                    "start": dict(episode.start),
-                    "result": episode.result.to_dict(),
-                }
+                record = make_record(
+                    suite.name, suite.version, item.level, item.group, item.code, item.task, number, seed,
+                    varied_wording, episode.instruction, episode.start, episode.result,
+                )
                 if save_traces:
-                    trace = out / "traces" / f"{item.level}-{item.group}-{_slug(item.code)}-{number:02d}.jsonl"
+                    trace = out / "traces" / trace_name(item.level, item.group, item.code, number)
                     save_trace(trace, episode.samples)
                     record["trace"] = str(trace.relative_to(out))
                 results.write(json.dumps(record) + "\n")
@@ -188,6 +177,33 @@ def run_suite(
             if stopped:
                 break
     return records
+
+
+def make_record(
+    suite: str, version: str, level: str, group: str, code: str, task, number: int, seed: int,
+    varied_wording: bool, instruction: str, start: Mapping[str, float], result,
+) -> dict:
+    """One line of ``results.jsonl``: what was asked, how it was worded, where it started and how it went."""
+    return {
+        "suite": suite,
+        "version": version,
+        "level": level,
+        "group": group,
+        "code": code,
+        "task": task.name,
+        "standard": task.signature,
+        "episode": number,
+        "seed": seed,
+        "wording": "varied" if varied_wording else "plain",
+        "instruction": instruction,
+        "start": dict(start),
+        "result": result.to_dict(),
+    }
+
+
+def trace_name(level: str, group: str, code: str, number: int) -> str:
+    """File name of an episode's trace; tasks that differ only in their start state do not collide."""
+    return "-".join(part for part in (level, group, _slug(code)) if part) + f"-{number:02d}.jsonl"
 
 
 def _slug(code: str) -> str:
