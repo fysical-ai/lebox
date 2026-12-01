@@ -77,24 +77,52 @@ def plan_task(task: Task, episodes: int = 1, seed: int = 0, code: str | None = N
     return [Planned(task, code, number, episode_seed(seed, code, number)) for number in range(episodes)]
 
 
-def plan_moves(repeats: int = 1, seed: int = 0, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> list[Planned]:
-    """Every single move between two standard states of one tile, ``repeats`` times, in a shuffled order.
+MOVE_SETS = ("all", "mid_to_end", "end_to_end", "end_to_mid")
+"""Which single moves to plan. ``all``: every move between two standard states of one tile.
+``mid_to_end``: from the middle state to each end, the easiest to do by hand because every move
+finishes against a stop. ``end_to_end``: from one end to the other. ``end_to_mid``: from each end
+to the middle state, the hardest, because the move has to stop on a mark."""
 
-    These are the building blocks of the standard test's longer tasks, so they
-    make a training set: demonstrate each move, then test on sequences.
-    """
-    from .codes import task_from_codes
 
+def move_codes(which: str = "all", specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> list[str]:
+    """The step-code lines of a set of single moves, tile by tile: ``"D3 > D1"`` and so on."""
+    if which not in MOVE_SETS:
+        raise SessionError(f"moves must be one of {', '.join(MOVE_SETS)}; got '{which}'")
     codes = []
     for spec in specs:
         if not spec.letter:
             continue
-        states = [f"{spec.letter}{number:g}" for number in spec.standard_codes]
-        codes += [f"{start} > {goal}" for start in states for goal in states if start != goal]
+        # The standard states in the order they lie along the travel.
+        states = sorted(spec.standard_codes, key=spec.value_for_code)
+        names = [f"{spec.letter}{number:g}" for number in states]
+        low, high = names[0], names[-1]
+        centre = (spec.value_for_code(states[0]) + spec.value_for_code(states[-1])) / 2
+        middle = min(names[1:-1], key=lambda name: abs(spec.value_for_code(float(name[1:])) - centre), default=None)
+        if which == "all":
+            codes += [f"{start} > {goal}" for start in names for goal in names if start != goal]
+        elif which == "end_to_end":
+            codes += [f"{low} > {high}", f"{high} > {low}"]
+        elif middle is not None and which == "mid_to_end":
+            codes += [f"{middle} > {low}", f"{middle} > {high}"]
+        elif middle is not None:
+            codes += [f"{low} > {middle}", f"{high} > {middle}"]
+    return codes
+
+
+def plan_moves(
+    repeats: int = 1, seed: int = 0, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, which: str = "all"
+) -> list[Planned]:
+    """A set of single moves (see ``MOVE_SETS``), each ``repeats`` times, in a shuffled order.
+
+    The moves are the building blocks of the standard test's longer tasks, so
+    they make a training set: demonstrate each move, then test on sequences.
+    """
+    from .codes import task_from_codes
+
     planned = [
         Planned(task_from_codes(code), code, number, episode_seed(seed, code, number), "moves", code[0])
         for number in range(repeats)
-        for code in codes
+        for code in move_codes(which, specs)
     ]
     random.Random(seed).shuffle(planned)
     return planned
@@ -367,8 +395,10 @@ class BoxOptions:
     """Carry on from the results already in ``out``, skipping the episodes done."""
     task: str | None = None
     """Run one task instead of the standard test: a built-in name, a task file, or step codes."""
-    moves: bool = False
-    """Run every single move between two standard states: the training set for the standard test."""
+    moves: str | None = None
+    """Run single moves instead of the standard test: ``all`` (every move between two standard
+    states of one tile, 52), ``mid_to_end`` (from the middle to each end, 8), ``end_to_end`` (8)
+    or ``end_to_mid`` (8)."""
     suite: str | None = None
     """A suite file, instead of the built-in standard test."""
     levels: list[str] = field(default_factory=list)
@@ -385,12 +415,12 @@ class BoxOptions:
     def plan(self) -> list[Planned]:
         if self.wording not in ("plain", "varied"):
             raise SessionError(f"wording must be 'plain' or 'varied', got '{self.wording}'")
-        if sum([self.task is not None, self.moves, self.suite is not None]) > 1:
+        if sum([self.task is not None, self.moves is not None, self.suite is not None]) > 1:
             raise SessionError("give one of task, moves or suite")
         if self.task is not None:
             return plan_task(find_task(self.task), self.episodes or 1, self.seed, self.task)
-        if self.moves:
-            return plan_moves(self.episodes or 1, self.seed)
+        if self.moves is not None:
+            return plan_moves(self.episodes or 1, self.seed, which=self.moves)
         return plan_suite(load_suite(self.suite), self.episodes, self.levels or None)
 
     def open(self) -> BoxSession:

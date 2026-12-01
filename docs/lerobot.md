@@ -7,7 +7,7 @@ Two commands connect LeBox to [LeRobot](https://github.com/huggingface/lerobot):
 | `lebox-record` | You teleoperate; the box sets up each demonstration, reads out the instruction and stops the recording when the task is done |
 | `lerobot-rollout --strategy.type=lebox` | A trained policy plays LeBox tasks; the box resets itself and scores every episode |
 
-Both are in the package `lerobot_strategy_lebox`, in this repository. It is written against LeRobot 0.7.0 and tested with stand-ins for the robot and the policy. **It has not yet run with a real arm and box.**
+Both are in the package `lerobot_strategy_lebox`, in this repository, written against LeRobot 0.7.0. `lebox-record` has run with a real SO-101 arm, a camera and the box (30 Nov 2026). **The rollout strategy has not yet run with a real arm**; it is tested with stand-ins for the robot and the policy.
 
 ## Install
 
@@ -35,7 +35,7 @@ A policy's inputs are the robot's own observations: cameras and joint positions.
 
 ## The instruction decides the task
 
-Every episode has its own instruction, for example "Set the white slider to 3" or "Set the red plunger to 0, then set the black switch to II". The standard test runs 37 different tasks on the same four modules, so the policy has to act on the instruction: it needs to be a language-conditioned policy (SmolVLA and similar). A policy without language input, such as ACT, can only be trained for one task; test that with `--strategy.task`.
+Every episode has its own instruction, for example "Set the white slider to 3" or "Push the red plunger all the way in, then set the black switch to II". The standard test runs 37 different tasks on the same four modules, so the policy has to act on the instruction: it needs to be a language-conditioned policy (SmolVLA and similar). A policy without language input, such as ACT, can only be trained for one task; test that with `--strategy.task`.
 
 ## Recording demonstrations
 
@@ -56,13 +56,18 @@ Each demonstration goes like this:
 3. The instruction is read out and recording starts.
 4. The moment the box sees the task done, recording stops and the episode is saved with that instruction.
 
-A demonstration that did not complete the task is thrown away and asked for again, so the dataset holds successful episodes only. `--keep_failed=true` keeps them all. The keys are LeRobot's: right arrow ends the episode, left arrow records it again, Esc stops.
+A demonstration that did not complete the task is left out of the dataset, noted in the results, and the session moves on to the next one. So the dataset holds successful episodes only, and nobody gets stuck on a hard move. `--attempts=3` gives each demonstration three tries before moving on; `--keep_failed=true` keeps the failed ones in the dataset too. At the end the command lists what was not completed.
+
+The keys are LeRobot's: right arrow gives up on this demonstration and moves on, left arrow starts it again, Esc stops the session. LeRobot's own spoken announcements are silenced; what you hear is "Move the arm clear" and then the instruction.
 
 What is recorded, by default: **every single move between two standard states of one tile**, 52 in all (6 for the switch, 20 for the valve, 6 for the plunger, 20 for the slider), in a shuffled order. These are the building blocks of the standard test's longer tasks. `--box.episodes=5` records each move five times (260 demonstrations).
 
 Other plans:
 
 ```bash
+--box.moves=mid_to_end --box.episodes=5           # from the middle to each end: 8 easy moves, a good first round
+--box.moves=end_to_end                            # from one end to the other: 8 moves
+--box.moves=end_to_mid                            # from each end to the middle: 8 moves that have to stop on a mark
 --box.task="C0 A2 D4 AS B0" --box.episodes=20     # one task, twenty times
 --box.task=slider_to_3 --box.episodes=50          # a built-in task or a task file
 --box.wording=varied                              # a different wording of the instruction each time

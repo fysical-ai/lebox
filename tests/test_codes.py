@@ -27,7 +27,8 @@ def test_the_plunger_has_three_standard_states_and_a_tolerance_an_arm_can_meet()
     half = task_from_codes("C2")
     assert half.signature == "plunger=2±0.5 within 20s"
     assert half.steps[0].say == (
-        "Set the red plunger to 2", "Set the red plunger half way", "Leave the red plunger half way between in and out",
+        "Set the red plunger half way", "Leave the red plunger half way between in and out",
+        "Move the red plunger to its middle position",
     )
     # A tile the start leaves out begins at one of its other standard states: in or out, never a ring next door.
     assert {half.sample_start(random.Random(seed))["plunger"] for seed in range(40)} == {0.1, 3.9}
@@ -56,7 +57,7 @@ def test_the_users_example_on_one_line():
     )
     assert task.sample_start(random.Random(0)) == {"switch": -40.0, "dial": 100.0, "plunger": 3.9, "slider": 1.0}
     assert task.instruction == (
-        "Set the red plunger to 0, then set the black switch to II, then set the white slider to 4, "
+        "Push the red plunger all the way in, then set the black switch to II, then set the white slider to 4, "
         "then put the black switch back where it started, then set the blue valve to CLOSED."
     )
     assert codes_for(task) == "C0 A2 D4 AS B0"
@@ -98,6 +99,10 @@ def test_standard_steps_come_with_a_plain_sentence_and_alternatives():
     ]
     assert all(plain and len(others) == 2 for _, plain, others in rows)
     for code, plain, _ in rows:
+        if code.startswith("C"):
+            # The plunger rod carries no numbers, so its plain sentence says where it should be.
+            assert not any(character.isdigit() for character in plain)
+            continue
         # The plain sentence is exactly what the task would generate with no library.
         assert task_from_codes(code).plain_wording(task_from_codes(code).steps[0]) == plain
     task = task_from_codes("B0")

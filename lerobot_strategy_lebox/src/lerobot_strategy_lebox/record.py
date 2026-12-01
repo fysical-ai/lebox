@@ -8,10 +8,13 @@ episode:
 3. the instruction is read out and recording starts;
 4. the moment the box's encoders see the task done, recording stops.
 
-A demonstration that did not complete the task is thrown away and asked for
-again, so the dataset holds successful episodes only (``--keep_failed=true``
-keeps them all). By default the plan is every single move between two
-standard states: the training set for the LeBox Standard Test.
+A demonstration that did not complete the task is left out of the dataset and
+the session moves on to the next one, so the dataset holds successful
+episodes only. ``--attempts=3`` gives each one three tries first, and
+``--keep_failed=true`` keeps the failed ones too. By default the plan is
+every single move between two standard states, the training set for the
+LeBox Standard Test; ``--box.moves=mid_to_end`` is a smaller, easier first
+round.
 
     lebox-record --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower \\
         --teleop.type=so101_leader --teleop.port=/dev/ttyACM2 --teleop.id=leader \\
@@ -25,7 +28,7 @@ given for them is ignored.
 Box state is not written into the dataset; it is in the traces next to
 ``results.jsonl`` in ``--box.out``.
 
-Written against LeRobot 0.7. Not yet run with a real arm and box.
+Written against LeRobot 0.7.
 """
 
 import importlib.metadata
@@ -42,6 +45,7 @@ from lerobot.utils.utils import log_say
 logger = logging.getLogger(__name__)
 
 MAX_FAILED_RESETS = 3
+_SILENCED = ("Recording episode", "Reset the environment", "Re-record episode")
 
 
 @dataclass
@@ -50,13 +54,17 @@ class LeboxRecordConfig(RecordConfig):
     """The box and what to record: ``--box.port``, ``--box.task``, ``--box.episodes``, ``--box.out``, ..."""
     clear_time_s: float = 3.0
     """Time for the operator to take the arm clear of the modules before the box resets."""
+    attempts: int = 1
+    """How many tries each demonstration gets. After the last failed try the session moves on to the next one."""
     keep_failed: bool = False
-    """Keep demonstrations that did not complete the task."""
+    """Keep demonstrations that did not complete the task in the dataset."""
 
     def __post_init__(self):
         super().__post_init__()
-        if self.box.task is None and self.box.suite is None:
-            self.box.moves = True  # the default plan: every single move between standard states
+        if self.box.task is None and self.box.suite is None and self.box.moves is None:
+            self.box.moves = "all"  # the default plan: every single move between standard states
+        if self.attempts < 1:
+            raise ValueError("attempts must be at least 1")
 
 
 def _check_lerobot() -> None:
@@ -71,7 +79,7 @@ def _check_lerobot() -> None:
 
 def box_loop(original, session: BoxSession, cfg: LeboxRecordConfig):
     """LeRobot's record loop, with the box around it. Returns the function ``record`` should call instead."""
-    state = {"first": True, "failed_resets": 0}
+    state = {"first": True, "failed_resets": 0, "attempts": 0}
 
     def loop(*, events, dataset=None, control_time_s=None, single_task=None, **rest):
         if dataset is None:
@@ -137,13 +145,22 @@ def box_loop(original, session: BoxSession, cfg: LeboxRecordConfig):
             return
         result = session.result()
         if result.success or cfg.keep_failed:
+            state["attempts"] = 0
             record = session.end(extra={"dataset": dataset.repo_id, "dataset_episode": dataset.num_episodes})
             logger.info("LeBox: %s in %.1f s", record["result"]["outcome"], record["result"]["duration_s"])
             return
-        logger.info("LeBox: not completed (%s); asking for it again", result.outcome)
-        log_say("Not completed. Again.", cfg.play_sounds)
-        session.discard()
-        events["rerecord_episode"] = True
+        events["rerecord_episode"] = True  # either way the dataset does not keep this demonstration
+        state["attempts"] += 1
+        if state["attempts"] < cfg.attempts:
+            logger.info("LeBox: not completed (%s); asking for it again", result.outcome)
+            log_say("Not completed. Again.", cfg.play_sounds)
+            session.discard()
+            return
+        # Out of tries: note how it went in the results and move on to the next one.
+        state["attempts"] = 0
+        record = session.end(extra={"dataset": dataset.repo_id, "dataset_episode": None})
+        logger.info("LeBox: %s not completed (%s); moving on", record["code"], result.outcome)
+        log_say("Not completed. Next.", cfg.play_sounds)
 
     return loop
 
@@ -160,12 +177,36 @@ def record(cfg: LeboxRecordConfig):
     logger.info("LeBox: %d demonstrations to record, results in %s", session.remaining, session.out)
 
     original = lerobot_record.record_loop
+    original_say = lerobot_record.log_say
+
+    def say(text, *args, **kwargs):
+        # LeRobot announces its own episode count, reset phase and re-records. Here the box runs
+        # those, and the only thing the operator should hear before a move is its instruction.
+        if text.startswith(_SILENCED):
+            logger.debug("LeRobot: %s", text)
+            return
+        original_say(text, *args, **kwargs)
+
     lerobot_record.record_loop = box_loop(original, session, cfg)
+    lerobot_record.log_say = say
     try:
         return lerobot_record.record.__wrapped__(cfg)
     finally:
         lerobot_record.record_loop = original
+        lerobot_record.log_say = original_say
+        _report(session)
         session.close()
+
+
+def _report(session: BoxSession) -> None:
+    """Say at the end what was saved and what was not completed."""
+    records = session.records[session.skipped:]
+    if not records:
+        return
+    missed = [record["code"] for record in records if not record["result"]["success"]]
+    logger.info("LeBox: %d of %d demonstrations completed. Results in %s", len(records) - len(missed), len(records), session.out)
+    if missed:
+        logger.info("LeBox: not completed: %s", ", ".join(missed))
 
 
 def main() -> None:

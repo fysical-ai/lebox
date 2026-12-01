@@ -13,4 +13,4 @@ pip install -e . -e ./lerobot_strategy_lebox
 
 The guide is in [docs/lerobot.md](../docs/lerobot.md).
 
-Written against LeRobot 0.7.0 and tested with stand-ins for the robot and the policy. Not yet run with a real arm and box.
+Written against LeRobot 0.7.0. `lebox-record` has run with a real SO-101 arm and box; the rollout strategy is so far tested with stand-ins for the robot and the policy only.

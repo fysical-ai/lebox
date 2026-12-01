@@ -62,11 +62,31 @@ def test_the_moves_plan_is_every_single_move_between_standard_states():
     assert len(twice) == 104 and sorted(planned.number for planned in twice) == [0] * 52 + [1] * 52
 
 
+def test_smaller_sets_of_moves_for_a_first_round():
+    from lebox.session import move_codes
+
+    # From the middle to each end: every move finishes against a stop, so it is the easiest to do by hand.
+    assert move_codes("mid_to_end") == [
+        "A0 > A1", "A0 > A2", "B50 > B0", "B50 > B100", "C2 > C0", "C2 > C4", "D3 > D1", "D3 > D5",
+    ]
+    assert move_codes("end_to_end") == [
+        "A1 > A2", "A2 > A1", "B0 > B100", "B100 > B0", "C0 > C4", "C4 > C0", "D1 > D5", "D5 > D1",
+    ]
+    assert move_codes("end_to_mid") == [
+        "A1 > A0", "A2 > A0", "B0 > B50", "B100 > B50", "C0 > C2", "C4 > C2", "D1 > D3", "D5 > D3",
+    ]
+    assert set(move_codes("mid_to_end") + move_codes("end_to_end") + move_codes("end_to_mid")) < set(move_codes("all"))
+    plan = plan_moves(repeats=3, which="mid_to_end")
+    assert len(plan) == 24 and sorted({planned.code for planned in plan}) == sorted(move_codes("mid_to_end"))
+    assert plan[0].task.instruction and [planned.code for planned in plan] != sorted(planned.code for planned in plan)
+    assert len(BoxOptions(sim=True, moves="mid_to_end", episodes=5).plan()) == 40
+
+
 def test_one_episode_from_reset_to_record(tmp_path):
     session = open_sim(tmp_path, task="C4 > C0 D5")
     assert session.remaining == 1 and session.current is None and not session.done
     planned = session.begin()
-    assert planned.code == "C4 > C0 D5" and session.instruction == "Set the red plunger to 0, then set the white slider to 5."
+    assert planned.code == "C4 > C0 D5" and session.instruction == "Push the red plunger all the way in, then set the white slider to 5."
     assert session.start["plunger"] == 3.9 and session.board.values()["plunger"] == pytest.approx(3.9, abs=0.1)
     assert not any(session.board.bus.torque_enabled(servo_id) for servo_id in (1, 2, 3, 4))  # released for the robot
     session.go(threaded=False)
@@ -236,7 +256,7 @@ def test_a_simulated_box_in_a_real_loop_is_timed_on_the_wall_clock(tmp_path):
 def test_options_say_what_is_wrong(tmp_path, monkeypatch):
     monkeypatch.setenv("LEBOX_HOME", str(tmp_path))
     with pytest.raises(SessionError, match="one of task, moves or suite"):
-        BoxOptions(sim=True, task="D3", moves=True).plan()
+        BoxOptions(sim=True, task="D3", moves="all").plan()
     with pytest.raises(SessionError, match="wording"):
         BoxOptions(sim=True, wording="fancy").plan()
     with pytest.raises(SessionError, match="serial port of the LeBox servo adapter"):
@@ -246,5 +266,7 @@ def test_options_say_what_is_wrong(tmp_path, monkeypatch):
     Calibration.from_bench({"switch": 2048, "dial": 2048, "plunger": 2048, "slider": 2048}, board_id="box").save()
     with pytest.raises(CalibrationError, match="not for a whole assembled box"):
         BoxOptions(port="/dev/ttyACM1", out=str(tmp_path / "r")).open()
-    assert len(BoxOptions(sim=True, moves=True, episodes=2).plan()) == 104
+    assert len(BoxOptions(sim=True, moves="all", episodes=2).plan()) == 104
+    with pytest.raises(SessionError, match="moves must be one of all, mid_to_end, end_to_end, end_to_mid"):
+        BoxOptions(sim=True, moves="true").plan()
     assert len(BoxOptions(sim=True).plan()) == 370

@@ -38,18 +38,19 @@ B100:
   - Open the blue valve fully
   - Turn the blue valve all the way open
 
+# The plunger rod carries no numbers, so its sentences say where it should be, not which ring.
 C0:
-  - Set the red plunger to 0
   - Push the red plunger all the way in
   - Press the red plunger down as far as it goes
+  - Push the red plunger fully down
 C2:
-  - Set the red plunger to 2
   - Set the red plunger half way
   - Leave the red plunger half way between in and out
+  - Move the red plunger to its middle position
 C4:
-  - Set the red plunger to 4
   - Pull the red plunger all the way out
   - Pull the red plunger up as far as it goes
+  - Pull the red plunger fully up
 
 D1:
   - Set the white slider to 1

@@ -47,7 +47,8 @@ Early. The host software runs end to end on a simulated board. The driver for re
 | Scorer and trace files | done |
 | `lebox task list`, `show`, `check` and `lebox score` | done |
 | `lebox task run`: reset, then score an episode live | done on the simulator |
-| `lebox-record` and `lerobot-rollout --strategy.type=lebox` (LeRobot 0.7) | written; tested with stand-ins for the robot and policy, not yet run with a real arm |
+| `lebox-record` (LeRobot 0.7) | works with a real SO-101 arm, camera and box |
+| `lerobot-rollout --strategy.type=lebox` (LeRobot 0.7) | written; tested with stand-ins for the robot and policy, not yet run with a real arm |
 
 The design is in [docs/software-spec.md](docs/software-spec.md).
 
