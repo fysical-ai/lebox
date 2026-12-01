@@ -11,6 +11,7 @@ def new_memory(servo_id: int) -> bytearray:
     memory = bytearray(80)
     memory[3:5] = (777).to_bytes(2, "little")  # model: STS3215
     memory[5] = servo_id
+    memory[11:13] = (4095).to_bytes(2, "little")  # highest position (the lowest, at 9, is 0)
     memory[16:18] = (1000).to_bytes(2, "little")  # stored torque cap
     memory[48:50] = (1000).to_bytes(2, "little")  # working torque limit
     memory[55] = 1  # locked

@@ -27,7 +27,7 @@ from __future__ import annotations
 import time
 from typing import Any, Callable
 
-from .bus import BusError, ServoStatus, _permille
+from .bus import MAX_OFFSET, BusError, ServoStatus, _permille
 
 HEADER = b"\xff\xff"
 PING, READ, WRITE = 0x01, 0x02, 0x03
@@ -35,7 +35,10 @@ PING, READ, WRITE = 0x01, 0x02, 0x03
 # name: (address, size in bytes)
 MODEL = (3, 2)
 ID = (5, 1)
+MIN_POSITION = (9, 2)
+MAX_POSITION = (11, 2)
 MAX_TORQUE = (16, 2)
+HOMING_OFFSET = (31, 2)  # sign in bit 11, magnitude below it
 TORQUE_ENABLE = (40, 1)
 GOAL_POSITION = (42, 2)
 TORQUE_LIMIT = (48, 2)
@@ -219,6 +222,33 @@ class FeetechBus:
         if not self.ping(new_id):
             raise BusError(f"servo {servo_id} did not take the new id {new_id}")
         self._write(new_id, LOCK, 1)
+
+    def read_offset(self, servo_id: int) -> int:
+        value = self._read(servo_id, HOMING_OFFSET)
+        magnitude = value & 0x7FF
+        return -magnitude if value & 0x800 else magnitude
+
+    def write_offset(self, servo_id: int, offset: int) -> None:
+        if isinstance(offset, bool) or not isinstance(offset, int) or abs(offset) > MAX_OFFSET:
+            raise BusError(f"encoder offset must be a whole number from -{MAX_OFFSET} to {MAX_OFFSET}, got {offset!r}")
+        if self._read(servo_id, TORQUE_ENABLE):
+            raise BusError(f"servo {servo_id}: torque must be off to change the encoder offset")
+        self._write_stored(servo_id, HOMING_OFFSET, abs(offset) | (0x800 if offset < 0 else 0))
+        stored = self.read_offset(servo_id)
+        if stored != offset:
+            raise BusError(f"servo {servo_id} did not take the encoder offset: wrote {offset}, read back {stored}")
+
+    def read_position_limits(self, servo_id: int) -> tuple[int, int]:
+        return self._read(servo_id, MIN_POSITION), self._read(servo_id, MAX_POSITION)
+
+    def write_position_limits(self, servo_id: int, low: int, high: int) -> None:
+        if not 0 <= low < high <= 4095:
+            raise BusError(f"position limits must satisfy 0 <= low < high <= 4095, got {low} and {high}")
+        self._write_stored(servo_id, MIN_POSITION, int(low))
+        self._write_stored(servo_id, MAX_POSITION, int(high))
+        stored = self.read_position_limits(servo_id)
+        if stored != (low, high):
+            raise BusError(f"servo {servo_id} did not take the position limits: wrote {(low, high)}, read back {stored}")
 
     def read_status(self, servo_id: int) -> ServoStatus:
         return ServoStatus(

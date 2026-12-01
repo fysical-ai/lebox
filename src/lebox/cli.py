@@ -22,6 +22,7 @@ from .episode import SimHand, run_episode
 from .modules import DEFAULT_MODULES, ModuleError, ModuleSpec
 from .motion import Clock, MotionError, MotionSettings, SimClock
 from .scorer import Result, ScoreError, Scorer, score
+from .stops import StopSettings, calibrate_board
 from .task import Start, Task, TaskError, builtin_names, find_task, load_builtin, table_to_dict
 from .suite import SuiteError, load_results, load_suite, run_suite, summarise
 from .trace import TraceError, load_trace, save_trace
@@ -82,11 +83,27 @@ def open_session(args: argparse.Namespace, hooks: Hooks, need_calibration: bool 
         calibration = Calibration.load(path)
     elif need_calibration:
         raise CalibrationError(
-            f"no calibration at {path}. For loose servos on the bench run "
-            f"'lebox calibrate --bench --port {args.port}' first."
+            f"no calibration at {path}. Run 'lebox calibrate --port {args.port}' first "
+            "(add --bench for loose servos that are not in the box yet)."
         )
+    if calibration is not None and need_calibration:
+        missing = [spec.name for spec in DEFAULT_MODULES if spec.name not in calibration.modules]
+        if missing:
+            raise CalibrationError(
+                f"the calibration at {path} has no entry for: {', '.join(missing)}. "
+                f"Run 'lebox calibrate --port {args.port} --only {' '.join(missing)}'."
+            )
     bus = (hooks.open_bus or _open_real_bus)(args.port)
-    label = f"{args.port}, " + (f"calibration '{calibration.board_id}'" if calibration else "not calibrated")
+    if calibration is not None and need_calibration:
+        stale = calibration.stale_offsets(bus)
+        if stale:
+            bus.close()
+            raise CalibrationError(
+                "the calibration no longer fits the servos: " + "; ".join(stale) + ". "
+                f"Something re-zeroed them since. Run 'lebox calibrate --port {args.port}' again."
+            )
+    kind = " (bench)" if calibration is not None and calibration.bench else ""
+    label = f"{args.port}, " + (f"calibration '{calibration.board_id}'{kind}" if calibration else "not calibrated")
     return Session(bus, hooks.clock or Clock(), calibration, False, label)
 
 
@@ -373,12 +390,7 @@ def _setup_motors(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         bus.close()
 
 
-def _calibrate(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
-    if not args.bench:
-        raise UsageError(
-            "Finding the hard stops needs the printed parts, and that routine is not written yet.\n"
-            "For loose servos on the bench use: lebox calibrate --bench"
-        )
+def _calibrate_bench(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     session = open_session(args, hooks, need_calibration=False)
     try:
         positions = {spec.name: session.bus.read_position(spec.servo_id) for spec in DEFAULT_MODULES}
@@ -399,6 +411,93 @@ def _calibrate(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         return 0
     finally:
         session.bus.close()
+
+
+def _end_labels(spec: ModuleSpec) -> tuple[str, str]:
+    """What the two ends of a module's scale are called: the markings nearest its stops."""
+    return spec.nearest_marking(spec.stops[0]).label, spec.nearest_marking(spec.stops[1]).label
+
+
+def _calibrate(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
+    if args.bench:
+        return _calibrate_bench(args, out, hooks)
+    by_name = {spec.name: spec for spec in DEFAULT_MODULES}
+    unknown = [name for name in args.only or [] if name not in by_name]
+    if unknown:
+        raise UsageError(f"unknown module(s): {', '.join(unknown)}. The modules are {', '.join(by_name)}.")
+    specs = [by_name[name] for name in args.only] if args.only else list(DEFAULT_MODULES)
+    torques = tuple(torque for torque in StopSettings().torques if torque <= args.max_torque)
+    if not torques:
+        raise UsageError(f"--max-torque must be at least {StopSettings().torques[0]} per mille")
+    settings = StopSettings(torques=torques, max_cap=args.max_cap)
+
+    session = open_session(args, hooks, need_calibration=False)
+    bus = session.bus
+    try:
+        # With --only, the other modules keep what an earlier 'lebox calibrate' found for them, if there was one.
+        keep = session.calibration if args.only else None
+        if keep is not None and (keep.bench or keep.nominal):
+            keep = None
+        out.write(
+            f"Finding the hard stops of: {', '.join(spec.name for spec in specs)}.\n"
+            f"One module at a time creeps to each end of its travel until it meets the stop, and lets go.\n"
+            f"Torque starts at {torques[0] / 10:g} % and rises only if the module does not get through, to at most "
+            f"{torques[-1] / 10:g} %.\n"
+        )
+        if not session.sim:
+            out.write("Keep the arm and your fingers clear of the modules, and a hand near the power plug.\n")
+            if hooks.ask("Press Enter to start (q to quit): ").strip().lower() == "q":
+                out.write("Stopped. Nothing was driven.\n")
+                return 1
+
+        def report(spec: ModuleSpec, line: str) -> None:
+            out.write(f"  {spec.name}: {line}\n")
+            out.flush()
+
+        def at_high_end(spec: ModuleSpec) -> bool:
+            if session.sim:
+                return True  # the simulated board is built with the high end at the higher reading
+            low, high = _end_labels(spec)
+            while True:
+                answer = hooks.ask(
+                    f"  {spec.phrase.capitalize()} now rests at one end of its travel. "
+                    f"Which marking is that end, {low} or {high}? "
+                ).strip().lower()
+                if answer in (low.lower(), high.lower()):
+                    return answer == high.lower()
+                out.write(f"  Please answer {low} or {high}.\n")
+
+        calibration = calibrate_board(
+            bus, at_high_end, specs, args.board_id, settings, session.clock, report, keep
+        )
+        problems = calibration.problems()
+        if session.sim:
+            path = "(not saved: simulated board)"
+        else:
+            path = calibration.save(args.calibration or None)
+        out.write(f"\nCalibration for board '{args.board_id}':\n")
+        out.write(f"{'module':<9}{'id':>3}{'low end':>9}{'high end':>10}{'travel':>8}{'design':>8}{'torque':>9}\n")
+        for spec in DEFAULT_MODULES:
+            entry = calibration.modules.get(spec.name)
+            if entry is None:
+                continue
+            torque = "-" if entry.torque is None else f"{entry.torque / 10:g} %"
+            out.write(
+                f"{spec.name:<9}{spec.servo_id:>3}{entry.raw_lo:>9}{entry.raw_hi:>10}{entry.travel_ticks:>8}"
+                f"{spec.expected_travel_ticks:>8.0f}{torque:>9}\n"
+            )
+        missing = [spec.name for spec in DEFAULT_MODULES if spec.name not in calibration.modules]
+        for problem in problems:
+            if not any(problem.startswith(f"{name}: not calibrated") for name in missing):
+                out.write(f"Check: {problem}\n")
+        out.write(f"Saved to {path}\n")
+        if missing:
+            out.write(f"Still to calibrate: {', '.join(missing)}. Run 'lebox calibrate --only {' '.join(missing)}'.\n")
+        else:
+            out.write("Every module is parked mid-travel with torque off. Check the scales with 'lebox monitor'.\n")
+        return 0
+    finally:
+        bus.close()
 
 
 # Commands: moving
@@ -719,7 +818,7 @@ def _board_options(parser: argparse.ArgumentParser) -> None:
     group = parser.add_argument_group("board")
     group.add_argument("--port", metavar="PORT", help="serial port of the servo adapter, e.g. /dev/ttyACM0")
     group.add_argument("--sim", action="store_true", help="use the simulated board")
-    group.add_argument("--board-id", default="bench", metavar="NAME", help="which calibration to use (default: bench)")
+    group.add_argument("--board-id", default="box", metavar="NAME", help="which calibration to use (default: box)")
     group.add_argument("--calibration", metavar="FILE", help="calibration file, instead of the one for --board-id")
 
 
@@ -766,9 +865,12 @@ def build_parser() -> argparse.ArgumentParser:
     setup.add_argument("--max-cap", type=int, default=400, help=argparse.SUPPRESS)
     setup.set_defaults(run=_setup_motors)
 
-    calibrate = commands.add_parser("calibrate", help="record each module's travel")
+    calibrate = commands.add_parser("calibrate", help="find each module's hard stops")
     _board_options(calibrate)
     calibrate.add_argument("--bench", action="store_true", help="loose servos without stops: the present position becomes mid-travel")
+    calibrate.add_argument("--only", nargs="+", metavar="MODULE", help="calibrate these modules again and keep the others")
+    calibrate.add_argument("--max-torque", type=int, default=200, metavar="N", help="highest torque limit to try, per mille (default: 200 = 20 %%)")
+    calibrate.add_argument("--max-cap", type=int, default=400, metavar="N", help=argparse.SUPPRESS)
     calibrate.set_defaults(run=_calibrate)
 
     move = commands.add_parser("move", help="drive modules to positions, e.g. slider=3 switch=II")

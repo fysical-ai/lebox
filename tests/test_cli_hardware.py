@@ -141,13 +141,13 @@ def test_bench_calibration_is_saved_and_then_used_by_monitor(home):
 
     code, text = run("calibrate", "--bench", "--port", "/dev/fake", hooks=hooks)
     assert code == 0
-    saved = home / "calibration" / "bench.json"
+    saved = home / "calibration" / "box.json"
     assert f"Saved to {saved}" in text and "slider     4     1932    2300      2668" in text
     calibration = Calibration.load(saved)
     assert calibration.bench and calibration.modules["slider"].raw_lo == 1932
 
     code, text = run("monitor", "--port", "/dev/fake", "--once", hooks=hooks)
-    assert code == 0 and "calibration 'bench'" in text
+    assert code == 0 and "calibration 'box' (bench)" in text
     assert "3.00" in text.splitlines()[-1]  # the slider's present position reads as mid-scale
 
 
@@ -157,18 +157,14 @@ def test_bench_calibration_reports_a_horn_too_far_from_the_middle(home, capsys):
     code, _ = run("calibrate", "--bench", "--port", "/dev/fake", hooks=serial_hooks(fake))
     assert code == 1
     assert "dial: the horn is at 300" in capsys.readouterr().err
-    assert not (home / "calibration" / "bench.json").exists()
-
-
-def test_calibrate_without_bench_says_what_is_missing(capsys):
-    assert run("calibrate", "--sim")[0] == 2
-    assert "lebox calibrate --bench" in capsys.readouterr().err
+    assert not (home / "calibration" / "box.json").exists()
 
 
 def test_commands_that_need_a_calibration_say_how_to_make_one(home, capsys):
     code, _ = run("move", "--port", "/dev/fake", "slider=3", hooks=serial_hooks(FakeSerial((1, 2, 3, 4))))
     assert code == 1
-    assert "lebox calibrate --bench --port /dev/fake" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "lebox calibrate --port /dev/fake" in error and "--bench" in error
 
 
 def test_move_on_a_real_bus_is_refused_until_the_cap_is_stored(home, capsys):

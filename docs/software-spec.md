@@ -24,7 +24,7 @@ One small library with no knowledge of policies, plus two thin adapters into LeR
 Units shown to the user: switch I / O / II (degrees), dial 0-100 % (0 % at the clockwise stop, CLOSED), plunger 0-4, slider 1-5.
 
 ## Calibration routine and its safety rules
-Servo: STS3215 C046, listed stall torque 14.4 kg.cm at 7.4 V and 9.2 kg.cm at 6 V. LeBox runs at 5 V; no listed figure, estimate 7 to 8 kg.cm. At full stall that is about 2 kg at the slider and plunger gears (36 and 34.5 mm radius), inside the 3 kg load the parts were sized against, but the dial and switch are direct drive and have no stress number for their stops yet.
+Servo: STS3215 C046, listed stall torque 14.4 kg.cm at 7.4 V and 9.2 kg.cm at 6 V. LeBox runs at 5 V; no listed figure, estimate 7 to 8 kg.cm. At full stall that is about 2 kg at the slider and plunger gears (36 and 34.5 mm radius), inside the 3 kg load the parts were sized against, and the dial and switch, which are direct drive, are covered in "Load on the printed stops" below.
 
 Rules:
 1. Hard cap in the servo itself: write `Max_Torque_Limit` (EEPROM) during `lebox setup-motors`, so no software fault or power cycle can exceed it. Level set after measuring, about twice the minimum moving torque. To verify on one loose servo: that the cap survives a power cycle and that the working limit starts from it.
@@ -36,7 +36,32 @@ Rules:
 7. Working range = stops minus a margin (switch +-40 of +-42 deg, dial +-135 of +-137 deg).
 8. First runs: one bare servo on the desk, then one module at a time with a hand on the power plug.
 
-To do before the first powered run: stress estimate from CAD for the dial stop lug and the switch slot ends at the capped torque.
+As implemented in `stops.py` (`lebox calibrate`), simulator only so far:
+- One module at a time. Torque limits are tried lowest first (5, 7.5, 10, 12.5, 15, 20 %); the first one that carries the module through its design travel is used and recorded. A short travel means a tight spot and the next torque; a travel more than 5 % long, or no stop where the design has one, ends the routine.
+- The encoder is re-centred before measuring: the servo's stored encoder offset is set so that mid-travel reads half a turn. A servo reads one turn and cannot be driven across the point where the reading wraps, so without this the result would depend on how the horn happened to be fitted. The calibration file records the offset, and commands refuse to use a calibration whose servo has been re-zeroed since.
+- Stored position limits left by another calibration tool are cleared (they would cut the travel short).
+- A stop is read after the servo has let go and the module has come to rest, not while it is being pushed.
+- Which end of the scale a module is resting at is asked of the person, not assumed; so the direction of every scale is set by what the person sees.
+- Not done: approaching from the same side to cancel backlash; using the recorded minimum torque to set the torque of later resets.
+
+## Load on the printed stops
+Estimate, 29 Nov. Assumptions: 8 kg.cm stall torque at 5 V (the upper estimate), and that the torque limit scales the stall torque in proportion, which has not been measured.
+
+| | Torque at the stop | Same as |
+|---|---|---|
+| Calibration, at most 20 % | 1.6 kg.cm | |
+| Stored cap, 30 % | 2.4 kg.cm | |
+| Valve in normal use: 0.7 kg pushed at the pointer tip (30 mm) | 2.1 kg.cm | 26 % |
+| Switch in normal use: 0.3 kg on the 66 mm lever | 2.0 kg.cm | 25 % |
+| Valve forced: 3 kg at the pointer tip | 9 kg.cm | more than the servo can give |
+
+So the servo at its cap loads the valve and switch stops about as much as the robot does every time it turns them to the end, and calibration loads them less. The stops have to take the robot's push anyway; the servo adds nothing new.
+
+- Switch: the two arms land flat on the sloped slot ends, so the load goes into the tile as pressure. At 30 % that is about 14 N at 17 mm from the axis (radius assumed from the axis sitting 22 mm below the tile top), well under 1 MPa on any plausible contact area.
+- Valve: the lug under the pointer wing runs in the tile's groove, 2.2 mm of it engaged. At 30 % the force on it is 12 N if it sits 20 mm from the axis (16 N at 15 mm). The lug's cross-section is not in the design spec. For a lug as small as 3 x 3 mm that is about 6 MPa in bending at its root, against roughly 20 to 30 MPa for PLA across the layers. To check on the printed handle: the lug is at least about 3 x 3 mm and printed solid.
+- Slider and plunger: about 0.7 kg at the gear at 30 %, inside the 3 kg they were sized against.
+
+Not covered: fatigue over thousands of resets (a reset stops at the working range, 2 degrees short of the valve and switch stops, so only calibration and faults reach them).
 
 ## Tasks and success
 The task format and the scoring rules are described in full in `docs/tasks.md`. In short: a task is an ordered list of reach and hold steps with relative time windows; the robot gets the whole instruction up front; the steps are the definition and the wording is a separate layer; a standard description is generated from the steps. What follows in this section is the original one-step design, which is now the one-step case.
@@ -73,8 +98,8 @@ timeout_s: 30
 - `motion.py` is the only code that enables torque. Per move: refuse unless the stored cap is at or below 40 %; write the working limit (default 15 %) and read it back; enable torque with the goal on the present position; advance the goal at 800 counts/s (about 70 deg/s), never more than 60 counts ahead of the servo; no progress for 0.25 s is a stall and releases at once, unless the servo is at rest within 25 counts of the target, which counts as arrived and is reported as the error; torque is always off at the end.
 - `lebox setup-motors` assigns ids 1-4 one servo at a time and stores a 30 % cap.
 - `lebox calibrate --bench` is for loose servos without stops: the present position becomes mid-travel and the design travel sets the ends.
-- Not yet done from the rules above: finding the stops by stall, finding the minimum torque automatically, comparing measured with design travel on a real board, and approaching from the same side.
-- Possibly useful later: writing 128 to the torque switch makes the present position read 2048, which would centre a module's travel on the encoder.
+- `lebox calibrate` finds the hard stops on the assembled box (see the calibration section). Further registers used: stored position limits (9, 11) and the stored encoder offset (31, sign in bit 11). The driver assumes the servo reports its true angle minus the offset, as LeRobot's does; the routine checks that the reading really lands on half a turn before it drives anything.
+- Not yet done from the rules above: approaching from the same side.
 
 ## Reset
 The start state belongs to the task (fixed or sampled); `lebox home set` captures a default base environment. Sequence: confirm arm parked clear -> torque on, capped -> drive each module to target, always approaching from the same side -> verify -> torque off -> confirm it stayed -> log actual start. A stall during reset stops and flags the episode.
@@ -84,7 +109,7 @@ The start state belongs to the task (fixed or sampled); `lebox home set` capture
 
 ## Build order
 1. `Board` + `monitor`, plus a simulated board for development without hardware. **Done, simulated board only.**
-2. Feetech bus driver, then `calibrate`, `move`, `reset`, `selftest` (reset repeatability is a paper result). **Written and passing on the simulator; first hardware run pending.** Calibration so far is the bench version for loose servos; finding the printed hard stops is still to do.
+2. Feetech bus driver, then `calibrate`, `move`, `reset`, `selftest` (reset repeatability is a paper result). **Written and passing on the simulator; first hardware run pending.** Calibration: the bench version for loose servos and the stop-finding version for the assembled box are both written; neither has run on hardware.
 3. Tasks + scorer. **Done on the simulated board**; testing by hand on the real box follows the driver.
 4. `lebox-record`.
 5. Rollout strategy.
@@ -96,7 +121,7 @@ Steps 1-3 need neither the arm nor a policy.
 1. Pick and pin the LeRobot version; decide whether the bus driver wraps LeRobot's motor bus class or the Feetech SDK directly.
 2. Confirm in the first test that strategy-owned dataset columns stay out of the policy's inputs.
 3. Confirm the Feetech register behaviour in safety rule 1 on a loose servo.
-4. Stress estimate for dial lug and switch stops (see above).
+4. Valve stop lug: confirm on the printed handle that it is at least about 3 x 3 mm and solid (see "Load on the printed stops"). Measure how the torque limit relates to real torque.
 5. Whether success should also require the arm to have let go or returned to park.
 6. Plunger scale: the code assumes ring 0 shows when fully pushed in and ring 4 when fully pulled out, on the stops. To confirm on the printed rod.
 7. Which physical end of the switch and slider is the low end of the scale is set by calibration, not assumed.

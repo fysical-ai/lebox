@@ -8,6 +8,7 @@ from .episode import Episode, run_episode
 from .modules import DEFAULT_MODULES, Marking, ModuleError, ModuleSpec
 from .motion import Clock, MotionError, MotionSettings, SimClock, StallError, drive
 from .scorer import OUTCOMES, Result, ScoreError, Scorer, score
+from .stops import StopResult, StopSettings, StopsError, calibrate_board, find_stops
 from .suite import Suite, load_suite, run_suite, summarise
 from .task import Goal, Task, TaskError, builtin_names, find_task, load_builtin
 from .trace import Sample, TraceError, load_trace, save_trace
@@ -41,13 +42,18 @@ __all__ = [
     "SimBus",
     "SimClock",
     "StallError",
+    "StopResult",
+    "StopSettings",
+    "StopsError",
     "Suite",
     "Task",
     "TaskError",
     "TraceError",
     "builtin_names",
+    "calibrate_board",
     "codes_for",
     "drive",
+    "find_stops",
     "find_task",
     "load_builtin",
     "load_suite",

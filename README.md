@@ -28,7 +28,7 @@ The images are renders of the v0.2 design, not photos of a built box.
 
 ## Status
 
-Early. The host software runs end to end on a simulated board. The driver for real servos is written but has only been tested against an emulated servo; [docs/bench-day.md](docs/bench-day.md) is the plan for its first run on hardware.
+Early. The host software runs end to end on a simulated board. The driver for real servos is written but has only been tested against an emulated servo. [docs/bench-day.md](docs/bench-day.md) is the plan for its first run on loose servos, and [docs/box-day.md](docs/box-day.md) for the first run on the assembled box.
 
 | Piece | State |
 |---|---|
@@ -40,7 +40,7 @@ Early. The host software runs end to end on a simulated board. The driver for re
 | Feetech bus driver (`lebox ports`, `ping`, `setup-motors`) | written; not yet run on real servos |
 | Safe motion: `lebox move`, `reset`, `selftest` | done on the simulator; not yet run on real servos |
 | `lebox calibrate --bench` (loose servos, no stops) | done on the simulator |
-| Calibration against the printed hard stops | not started; needs the printed parts |
+| `lebox calibrate`: finds each module's hard stops at the lowest torque that works | done on the simulator; not yet run on a real box |
 | Task files: one step or many, reach and hold steps, several wordings, table import; 13 built-in tasks | done |
 | Step codes: a task on one line, e.g. `C0 A2 D4 AS B0` | done |
 | LeBox Standard Test v1.0: 37 tasks in three levels, run and reported with `lebox suite` | done on the simulator |
@@ -192,13 +192,14 @@ slider_to_3: side_effect
 
 ## On real servos
 
-Not yet run on hardware; [docs/bench-day.md](docs/bench-day.md) is the first-run plan, and it starts with read-only checks.
+Not yet run on hardware. [docs/bench-day.md](docs/bench-day.md) is the first-run plan for loose servos, and it starts with read-only checks; [docs/box-day.md](docs/box-day.md) continues on the assembled box.
 
 ```bash
 lebox ports                                  # find the servo adapter
 lebox ping --port /dev/ttyACM0               # read only: who is on the bus
 lebox setup-motors --port /dev/ttyACM0       # ids 1-4 and a stored torque cap, one servo at a time
 lebox calibrate --bench --port /dev/ttyACM0  # loose servos: present position becomes mid-travel
+lebox calibrate --port /dev/ttyACM0          # assembled box: find every module's hard stops
 lebox monitor --port /dev/ttyACM0
 lebox move --port /dev/ttyACM0 slider=3
 lebox task run --port /dev/ttyACM0 slider_to_3

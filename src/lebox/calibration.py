@@ -1,8 +1,7 @@
 """Calibration data: the encoder reading at each module's two hard stops.
 
 This file only holds, saves, loads and checks the numbers. The routine that
-finds the stops on real hardware (``lebox calibrate``) comes with the servo
-driver.
+finds the stops on real hardware (``lebox calibrate``) is in ``stops.py``.
 """
 
 from __future__ import annotations
@@ -33,6 +32,11 @@ class ModuleCalibration:
     """Encoder reading at the low end of the scale (I, CLOSED, 0, 1)."""
     raw_hi: int
     """Encoder reading at the high end of the scale (II, OPEN, 4, 5)."""
+    offset: int | None = None
+    """The encoder offset stored in the servo when the stops were found. The two
+    readings only mean anything while the servo still holds this offset."""
+    torque: int | None = None
+    """The lowest torque limit (per mille) that moved the module through its whole travel."""
 
     @property
     def travel_ticks(self) -> int:
@@ -114,6 +118,25 @@ class Calibration:
                 )
         return found
 
+    def stale_offsets(self, bus, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> list[str]:
+        """Modules whose servo no longer holds the encoder offset it was calibrated with.
+
+        Something else has re-zeroed the servo since (another calibration tool, a
+        swapped servo), so the stored stop readings no longer say where the stops are.
+        """
+        found = []
+        for spec in specs:
+            cal = self.modules.get(spec.name)
+            if cal is None or cal.offset is None:
+                continue
+            now = bus.read_offset(spec.servo_id)
+            if now != cal.offset:
+                found.append(
+                    f"{spec.name}: servo {spec.servo_id} now holds encoder offset {now}, "
+                    f"but was calibrated with {cal.offset}"
+                )
+        return found
+
     def to_dict(self) -> dict:
         return {
             "format": FORMAT_VERSION,
@@ -122,7 +145,13 @@ class Calibration:
             "nominal": self.nominal,
             "bench": self.bench,
             "modules": {
-                name: {"raw_lo": cal.raw_lo, "raw_hi": cal.raw_hi} for name, cal in self.modules.items()
+                name: {
+                    "raw_lo": cal.raw_lo,
+                    "raw_hi": cal.raw_hi,
+                    **({"offset": cal.offset} if cal.offset is not None else {}),
+                    **({"torque": cal.torque} if cal.torque is not None else {}),
+                }
+                for name, cal in self.modules.items()
             },
         }
 
@@ -134,7 +163,12 @@ class Calibration:
                     f"calibration file format {data['format']} is not supported (expected {FORMAT_VERSION})"
                 )
             modules = {
-                name: ModuleCalibration(int(entry["raw_lo"]), int(entry["raw_hi"]))
+                name: ModuleCalibration(
+                    int(entry["raw_lo"]),
+                    int(entry["raw_hi"]),
+                    None if entry.get("offset") is None else int(entry["offset"]),
+                    None if entry.get("torque") is None else int(entry["torque"]),
+                )
                 for name, entry in data["modules"].items()
             }
             return cls(
