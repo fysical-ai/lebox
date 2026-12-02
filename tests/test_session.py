@@ -7,7 +7,7 @@ import pytest
 
 from lebox import Calibration, CalibrationError, MotionError, load_suite, load_trace, summarise
 from lebox.bus import BusError
-from lebox.session import BoxOptions, BoxSession, SessionError, plan_moves, plan_suite, plan_task
+from lebox.session import BoxOptions, BoxSession, SessionError, move_codes, plan_moves, plan_suite, plan_task
 from lebox.suite import load_results
 from lebox.task import find_task
 
@@ -80,6 +80,45 @@ def test_smaller_sets_of_moves_for_a_first_round():
     assert len(plan) == 24 and sorted({planned.code for planned in plan}) == sorted(move_codes("mid_to_end"))
     assert plan[0].task.instruction and [planned.code for planned in plan] != sorted(planned.code for planned in plan)
     assert len(BoxOptions(sim=True, moves="mid_to_end", episodes=5).plan()) == 40
+
+
+def test_moves_come_round_by_round():
+    plan = plan_moves(repeats=3, which="mid_to_end")
+    rounds = [plan[index * 8:(index + 1) * 8] for index in range(3)]
+    for number, one_round in enumerate(rounds):
+        # Every round holds each move once, so a session cut short has covered the moves evenly.
+        assert sorted(planned.code for planned in one_round) == sorted(move_codes("mid_to_end"))
+        assert {planned.number for planned in one_round} == {number}
+    assert [planned.code for planned in rounds[0]] != [planned.code for planned in rounds[1]]
+
+
+def test_the_time_per_action_can_be_changed_for_moves_and_codes():
+    slow = plan_moves(which="mid_to_end", step_time_s=30)
+    assert all(planned.task.steps[0].within_s == 30 and planned.task.timeout_s == 30 for planned in slow)
+    assert plan_moves(which="mid_to_end")[0].task.timeout_s == 20
+    assert BoxOptions(sim=True, task="C4 > C0 D5", step_time_s=30).plan()[0].task.timeout_s == 61.5
+    with pytest.raises(SessionError, match="only applies to moves and to tasks written as step codes"):
+        BoxOptions(sim=True, task="slider_to_3", step_time_s=30).plan()
+    with pytest.raises(SessionError, match="part of the test"):
+        BoxOptions(sim=True, step_time_s=30).plan()
+
+
+def test_a_session_with_a_length_stops_beginning_episodes_when_the_time_is_up(tmp_path):
+    session = open_sim(tmp_path, moves="mid_to_end", minutes=1.0, step_time_s=30)
+    assert session.timed and session.remaining == 8 * 200  # cycles for as long as the time lasts
+    done = 0
+    while session.begin() is not None:
+        session.go(threaded=False)
+        play(session, seconds=25)  # each one takes 25 simulated seconds and is not solved
+        session.end()
+        done += 1
+    # Begun at 0, 25 and 50 seconds (plus resets); at 75 the minute is over. The third one was allowed to finish.
+    assert done == 3 and session.remaining == 0 and session.begin() is None
+    assert len({record["code"] for record in session.records}) == 3  # three different moves, none repeated
+    session.close()
+    with pytest.raises(SessionError, match="minutes must be above 0"):
+        BoxOptions(sim=True, moves="all", minutes=0).plan()
+    assert not open_sim(tmp_path / "b", moves="mid_to_end").timed
 
 
 def test_one_episode_from_reset_to_record(tmp_path):

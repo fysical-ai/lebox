@@ -77,6 +77,9 @@ def plan_task(task: Task, episodes: int = 1, seed: int = 0, code: str | None = N
     return [Planned(task, code, number, episode_seed(seed, code, number)) for number in range(episodes)]
 
 
+ROUNDS_WHEN_TIMED = 200
+"""How many rounds of the moves are planned when a session is limited by time and not by a count."""
+
 MOVE_SETS = ("all", "mid_to_end", "end_to_end", "end_to_mid")
 """Which single moves to plan. ``all``: every move between two standard states of one tile.
 ``mid_to_end``: from the middle state to each end, the easiest to do by hand because every move
@@ -110,21 +113,31 @@ def move_codes(which: str = "all", specs: Iterable[ModuleSpec] = DEFAULT_MODULES
 
 
 def plan_moves(
-    repeats: int = 1, seed: int = 0, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, which: str = "all"
+    repeats: int = 1,
+    seed: int = 0,
+    specs: Iterable[ModuleSpec] = DEFAULT_MODULES,
+    which: str = "all",
+    step_time_s: float | None = None,
 ) -> list[Planned]:
-    """A set of single moves (see ``MOVE_SETS``), each ``repeats`` times, in a shuffled order.
+    """A set of single moves (see ``MOVE_SETS``), ``repeats`` rounds of it.
+
+    Each round holds every move once, in an order shuffled for that round, so
+    a session that is cut short has still covered the moves evenly.
+    ``step_time_s`` gives each move that many seconds instead of the usual 20.
 
     The moves are the building blocks of the standard test's longer tasks, so
     they make a training set: demonstrate each move, then test on sequences.
     """
     from .codes import task_from_codes
 
-    planned = [
-        Planned(task_from_codes(code), code, number, episode_seed(seed, code, number), "moves", code[0])
-        for number in range(repeats)
-        for code in move_codes(which, specs)
-    ]
-    random.Random(seed).shuffle(planned)
+    codes = move_codes(which, specs)
+    tasks = {code: task_from_codes(code, specs=specs, step_time_s=step_time_s) for code in codes}
+    rng = random.Random(seed)
+    planned = []
+    for number in range(repeats):
+        order = list(codes)
+        rng.shuffle(order)
+        planned += [Planned(tasks[code], code, number, episode_seed(seed, code, number), "moves", code[0]) for code in order]
     return planned
 
 
@@ -152,6 +165,7 @@ class BoxSession:
         resume: bool = False,
         hz: float = 30.0,
         score_clock: Clock | None = None,
+        time_budget_s: float | None = None,
     ):
         self.board = board
         self.out = Path(out_dir)
@@ -159,6 +173,9 @@ class BoxSession:
         # Resets run on ``clock``; episodes are timed on ``score_clock``. They differ only for a
         # simulated box inside a real robot loop: its servos move in simulated time, the robot in real time.
         self._score_clock = score_clock or self._clock
+        # A session can be given a length: once it is used up, no further episode is begun.
+        self._budget = time_budget_s
+        self._began: float | None = None
         self._settings = settings
         self._varied = varied_wording
         self._save_traces = save_traces
@@ -195,6 +212,11 @@ class BoxSession:
     # What is left, and what is running
 
     @property
+    def timed(self) -> bool:
+        """Whether the session ends by the clock, so ``remaining`` is only an upper bound."""
+        return self._budget is not None
+
+    @property
     def remaining(self) -> int:
         """Episodes still to run, not counting the one in progress."""
         return len(self._plan)
@@ -229,6 +251,12 @@ class BoxSession:
             raise SessionError("the previous episode has not been ended")
         if not self._plan:
             return None
+        if self._budget is not None:
+            if self._began is None:
+                self._began = self._score_clock.now()
+            elif self._score_clock.now() - self._began >= self._budget:
+                self._plan.clear()  # out of time: what is left of the plan is not run
+                return None
         planned = self._plan[0]
         rng = random.Random(planned.seed)
         start = planned.task.sample_start(rng)
@@ -411,16 +439,34 @@ class BoxOptions:
     """Torque limit for resets, per mille."""
     seed: int = 0
     """Seed for a single task or the moves; a suite carries its own."""
+    step_time_s: float | None = None
+    """Seconds allowed per action, instead of the usual 20. For moves and tasks given as step codes."""
+    minutes: float | None = None
+    """Length of the session. When it is used up no further episode is begun; the one in progress
+    is finished. With moves and no ``episodes``, the moves are cycled until the time is up."""
 
     def plan(self) -> list[Planned]:
         if self.wording not in ("plain", "varied"):
             raise SessionError(f"wording must be 'plain' or 'varied', got '{self.wording}'")
         if sum([self.task is not None, self.moves is not None, self.suite is not None]) > 1:
             raise SessionError("give one of task, moves or suite")
+        if self.minutes is not None and self.minutes <= 0:
+            raise SessionError("minutes must be above 0")
         if self.task is not None:
-            return plan_task(find_task(self.task), self.episodes or 1, self.seed, self.task)
+            from .codes import looks_like_codes, task_from_codes
+
+            if self.step_time_s is None:
+                task = find_task(self.task)
+            elif looks_like_codes(self.task):
+                task = task_from_codes(self.task, step_time_s=self.step_time_s)
+            else:
+                raise SessionError("step_time_s only applies to moves and to tasks written as step codes; a task file sets its own times")
+            return plan_task(task, self.episodes or 1, self.seed, self.task)
         if self.moves is not None:
-            return plan_moves(self.episodes or 1, self.seed, which=self.moves)
+            rounds = self.episodes or (ROUNDS_WHEN_TIMED if self.minutes is not None else 1)
+            return plan_moves(rounds, self.seed, which=self.moves, step_time_s=self.step_time_s)
+        if self.step_time_s is not None:
+            raise SessionError("the standard test's time limits are part of the test; step_time_s cannot change them")
         return plan_suite(load_suite(self.suite), self.episodes, self.levels or None)
 
     def open(self) -> BoxSession:
@@ -456,4 +502,5 @@ class BoxOptions:
         return BoxSession(
             Board(bus, calibration), plan, self.out, clock, settings,
             varied_wording=self.wording == "varied", resume=self.resume_results, score_clock=score_clock,
+            time_budget_s=None if self.minutes is None else self.minutes * 60.0,
         )

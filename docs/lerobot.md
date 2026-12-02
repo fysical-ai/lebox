@@ -62,6 +62,12 @@ The keys are LeRobot's: right arrow gives up on this demonstration and moves on,
 
 What is recorded, by default: **every single move between two standard states of one tile**, 52 in all (6 for the switch, 20 for the valve, 6 for the plunger, 20 for the slider), in a shuffled order. These are the building blocks of the standard test's longer tasks. `--box.episodes=5` records each move five times (260 demonstrations).
 
+A session by the clock: five minutes cycling through the easy moves, 30 seconds allowed for each. Every round holds each move once in a shuffled order, and when the time is up no new move is begun:
+
+```bash
+--box.moves=mid_to_end --box.minutes=5 --box.step_time_s=30
+```
+
 Other plans:
 
 ```bash

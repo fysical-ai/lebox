@@ -173,6 +173,15 @@ def test_the_right_arrow_skips_a_demonstration(recording):
     assert len(saved) == 1 and [record["result"]["success"] for record in records] == [False, True]
 
 
+def test_a_session_can_be_given_a_length_and_cycles_through_the_moves_until_it_is_up(recording):
+    # About six seconds of recording: the moves are cycled, and when the time is up no new one is begun.
+    cfg, operator, saved, records = recording("--box.moves=mid_to_end", "--box.minutes=0.1", "--box.step_time_s=30")
+    assert cfg.dataset.num_episodes == 8 * 200  # only an upper bound; the clock ends the session
+    assert 1 <= len(records) < 8 and len(saved) == len(records)
+    assert len({record["code"] for record in records}) == len(records)  # each a different move
+    assert operator.calls[0][1] == 35.0  # 30 seconds per task, plus LeRobot's margin
+
+
 def test_failed_demonstrations_can_be_kept(recording):
     cfg, operator, saved, records = recording("--box.task=D1 > D3", "--keep_failed=true", script=["idle"])
     assert len(saved) == 1 and [record["result"]["success"] for record in records] == [False]
