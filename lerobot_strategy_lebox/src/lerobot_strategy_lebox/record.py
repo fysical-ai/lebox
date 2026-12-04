@@ -108,6 +108,8 @@ def box_loop(original, session: BoxSession, cfg: LeboxRecordConfig):
             return
         state["failed_resets"] = 0
         if planned is None:
+            # The plan is finished, or the session's time is up.
+            log_say("Session complete", cfg.play_sounds)
             events["rerecord_episode"] = True
             events["stop_recording"] = True
             return
@@ -174,7 +176,10 @@ def record(cfg: LeboxRecordConfig):
         raise SystemExit(f"Nothing to record: every planned episode is already in {session.out}.")
     cfg.dataset.num_episodes = session.remaining
     cfg.dataset.reset_time_s = 0
-    logger.info("LeBox: %d demonstrations to record, results in %s", session.remaining, session.out)
+    if session.timed:
+        logger.info("LeBox: recording for %g minutes, results in %s", cfg.box.minutes, session.out)
+    else:
+        logger.info("LeBox: %d demonstrations to record, results in %s", session.remaining, session.out)
 
     original = lerobot_record.record_loop
     original_say = lerobot_record.log_say

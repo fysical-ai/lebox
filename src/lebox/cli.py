@@ -762,7 +762,13 @@ def _suite_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
 def _suite_report(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     records = load_results(args.results)
     first = records[0]
-    title = f"{first['suite']} v{first['version']}: {len(records)} episodes, {first['wording']} wording"
+    if first["suite"]:
+        name = f"{first['suite']} v{first['version']}"
+    else:
+        # A run of one task or of single moves has no suite; name it by what was run.
+        codes = list(dict.fromkeys(record["code"] for record in records))
+        name = ", ".join(codes[:3]) + (f" and {len(codes) - 3} more" if len(codes) > 3 else "")
+    title = f"{name}: {len(records)} episodes, {first['wording']} wording"
     out.write("\n".join(describe_summary(summarise(records), title)) + "\n")
     return 0
 

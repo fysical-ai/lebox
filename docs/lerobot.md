@@ -37,6 +37,31 @@ A policy's inputs are the robot's own observations: cameras and joint positions.
 
 Every episode has its own instruction, for example "Set the white slider to 3" or "Push the red plunger all the way in, then set the black switch to II". The standard test runs 37 different tasks on the same four modules, so the policy has to act on the instruction: it needs to be a language-conditioned policy (SmolVLA and similar). A policy without language input, such as ACT, can only be trained for one task; test that with `--strategy.task`.
 
+## The short way: `lebox-teleop`
+
+`lebox-record` takes every LeRobot flag, which makes its command long. Write the hardware down once in a rig file, `~/.lebox/rig.yaml`:
+
+```yaml
+follower: {type: so101_follower, port: /dev/serial/by-id/usb-..., id: follower}
+leader:   {type: so101_leader,   port: /dev/serial/by-id/usb-..., id: leader}
+box:      {port: /dev/serial/by-id/usb-...}
+cameras:
+  front: {type: opencv, index_or_path: /dev/video4, width: 640, height: 480, fps: 30}
+hub_user: your-hugging-face-name     # leave out to keep datasets on this computer
+```
+
+Then a recording session is one short command:
+
+```bash
+lebox-teleop                               # five minutes cycling through the easy moves, 30 s each
+lebox-teleop --minutes 10                  # longer
+lebox-teleop --moves all --minutes 15      # all 52 single moves
+lebox-teleop --task "C4 > C0" --episodes 25
+lebox-teleop --dry-run                     # only print the lebox-record command it would run
+```
+
+Spoken instructions and the live viewer are on (`--no-voice`, `--no-viewer`). A missed move is skipped and comes round again in the next cycle. With a `hub_user` the dataset is uploaded as private (`--local` keeps it on this computer, `--public` makes it public). Each session gets its own results folder under `runs/`. The command prints the full `lebox-record` line it runs.
+
 ## Recording demonstrations
 
 ```bash
@@ -61,6 +86,12 @@ A demonstration that did not complete the task is left out of the dataset, noted
 The keys are LeRobot's: right arrow gives up on this demonstration and moves on, left arrow starts it again, Esc stops the session. LeRobot's own spoken announcements are silenced; what you hear is "Move the arm clear" and then the instruction.
 
 What is recorded, by default: **every single move between two standard states of one tile**, 52 in all (6 for the switch, 20 for the valve, 6 for the plunger, 20 for the slider), in a shuffled order. These are the building blocks of the standard test's longer tasks. `--box.episodes=5` records each move five times (260 demonstrations).
+
+A session by the clock: five minutes cycling through the easy moves, 30 seconds allowed for each. Every round holds each move once in a shuffled order, and when the time is up no new move is begun:
+
+```bash
+--box.moves=mid_to_end --box.minutes=5 --box.step_time_s=30
+```
 
 Other plans:
 

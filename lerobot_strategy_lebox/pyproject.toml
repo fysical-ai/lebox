@@ -21,6 +21,7 @@ dev = ["pytest"]
 
 [project.scripts]
 lebox-record = "lerobot_strategy_lebox.record:main"
+lebox-teleop = "lerobot_strategy_lebox.teleop:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
