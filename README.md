@@ -3,9 +3,9 @@
 An open-source, self-resetting, self-scoring test bench for robot manipulation policies.
 
 <p align="center">
-  <img src="docs/images/photo-box.jpg" width="760" alt="Photo of the built LeBox: a grey 3D-printed 2 x 2 board with a black knife switch, a blue valve handle, a red plunger and a white slider, beside an SO-101 arm">
+  <img src="docs/images/lebox-stage.gif" width="760" alt="Animation of the CAD model of LeBox on its XY-R stage: the box slides sideways beside the SO-101 arm, turns on its turntable seen from above, and the stacked sheets lift apart to show the racks, gears and turntable">
 </p>
-<p align="center"><em>The first LeBox, built in November 2026, beside its SO-101 arm.</em></p>
+<p align="center"><em>LeBox on its XY-R stage, animated from the CAD model. The box is built; the stage is designed (v0.6) and not yet built. The arm is shown in one fixed pose.</em></p>
 
 Evaluating a policy on a real robot usually needs a person to put the scene back after every episode and to judge whether the episode worked. LeBox removes both jobs. It is a 2 x 2 board of four modules: a knife switch, a valve handle, a push-pull plunger and a slider. Each module is coupled to one Feetech STS3215 bus servo that does three things:
 
@@ -14,6 +14,11 @@ Evaluating a policy on a real robot usually needs a person to put the scene back
 - **torque on:** resets the module to any commanded or randomised start state
 
 LeBox is built for [LeRobot](https://github.com/huggingface/lerobot) and the SO-101 arm. The design paper is on arXiv: [2612.02474](https://arxiv.org/abs/2612.02474).
+
+<p align="center">
+  <img src="docs/images/photo-box.jpg" width="760" alt="Photo of the built LeBox: a grey 3D-printed 2 x 2 board with a black knife switch, a blue valve handle, a red plunger and a white slider, beside an SO-101 arm">
+</p>
+<p align="center"><em>The first LeBox, built in November 2026, beside its SO-101 arm.</em></p>
 
 | From above | The bench |
 |---|---|
@@ -43,11 +48,6 @@ The backgrounds of these two photos were removed; the box and the arms are as ph
 | ![LeBox from the valve side: markings CLOSED to OPEN around the valve, I, O and II beside the switch, 1 to 5 along the slider](docs/images/lebox-tiles-on.png) | ![The same view with the tiles removed, showing the four servos](docs/images/lebox-tiles-off.png) |
 
 An XY-R stage that carries the box and moves it sideways, towards and away from the arm, and round its vertical axis is designed and not yet built. It will let a policy be tested with the board in places it never saw in training. This software does not drive it yet.
-
-<p align="center">
-  <img src="docs/images/lebox-stage.gif" width="720" alt="Animation of the CAD model of the XY-R stage: the box slides sideways beside the SO-101 arm, turns on its turntable seen from above, and the stacked sheets lift apart to show the racks, gears and turntable">
-</p>
-<p align="center"><em>The XY-R stage, animated from the CAD model (design v0.6; not built). The box slides sideways, turns, and the layers lift apart to show the drives. The arm is shown in one fixed pose.</em></p>
 
 ## Status
 
