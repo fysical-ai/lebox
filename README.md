@@ -3,9 +3,9 @@
 An open-source, self-resetting, self-scoring test bench for robot manipulation policies.
 
 <p align="center">
-  <img src="docs/images/lebox-overview.png" width="760" alt="CAD render of LeBox: a grey 2 x 2 board with a red plunger, a black knife switch, a blue valve handle and a white slider, with the base of an SO-101 arm fixed in front of it">
+  <img src="docs/images/photo-box.jpg" width="760" alt="Photo of the built LeBox: a grey 3D-printed 2 x 2 board with a black knife switch, a blue valve handle, a red plunger and a white slider, beside an SO-101 arm">
 </p>
-<p align="center"><em>LeBox v0.2 (CAD render). The white part is the base of an SO-101 arm on the tie bar that fixes the arm to the box.</em></p>
+<p align="center"><em>The first LeBox, built in November 2026, beside its SO-101 arm.</em></p>
 
 Evaluating a policy on a real robot usually needs a person to put the scene back after every episode and to judge whether the episode worked. LeBox removes both jobs. It is a 2 x 2 board of four modules: a knife switch, a valve handle, a push-pull plunger and a slider. Each module is coupled to one Feetech STS3215 bus servo that does three things:
 
@@ -13,42 +13,67 @@ Evaluating a policy on a real robot usually needs a person to put the scene back
 - **encoder:** ground-truth state for scoring, with no camera or classifier
 - **torque on:** resets the module to any commanded or randomised start state
 
-LeBox is built for [LeRobot](https://github.com/huggingface/lerobot) and the SO-101 arm.
+LeBox is built for [LeRobot](https://github.com/huggingface/lerobot) and the SO-101 arm. The design paper is on arXiv: [2612.02474](https://arxiv.org/abs/2612.02474).
+
+| From above | The bench |
+|---|---|
+| ![The LeBox from above: switch with I, O and II at rear left, valve with CLOSED to OPEN at rear right, red plunger at front left, slider with marks 1 to 5 at front right](docs/images/photo-top.jpg) | ![The LeBox on a desk with the SO-101 follower and leader arms and a laptop](docs/images/photo-bench.jpg) |
+
+The backgrounds of these two photos were removed; the box and the arms are as photographed.
 
 <p align="center">
-  <img src="docs/images/lebox-mechanisms.png" width="760" alt="CAD render of LeBox with the tiles removed, showing one servo in an orange cassette under each module">
+  <img src="docs/images/photo-underside.jpg" width="640" alt="The box from below with the base trays removed: four servos in their cassettes, two sector gears, the bus adapter and the bus cable">
 </p>
-<p align="center"><em>Tiles removed: one servo, in its orange cassette, under each module. The plunger and slider run on sector gears; the switch and valve are direct drive.</em></p>
+<p align="center"><em>From below, base trays removed: one servo in a cassette under each module, on one bus cable. The adapter board stands behind the valve servo.</em></p>
+
+## The design
+
+<p align="center">
+  <img src="docs/images/lebox-overview.png" width="720" alt="CAD render of LeBox with the base of an SO-101 arm fixed in front of it by a tie bar">
+</p>
+<p align="center"><em>LeBox v0.2, the design that was built (CAD render). The white part is the base of an SO-101 arm on the tie bar that fixes the arm to the box.</em></p>
+
+<p align="center">
+  <img src="docs/images/lebox-mechanisms.png" width="720" alt="CAD render of LeBox with the tiles removed, showing one servo in an orange cassette under each module">
+</p>
+<p align="center"><em>Tiles removed: the plunger and slider run on sector gears; the switch and valve are direct drive.</em></p>
 
 | With tiles | Without tiles |
 |---|---|
 | ![LeBox from the valve side: markings CLOSED to OPEN around the valve, I, O and II beside the switch, 1 to 5 along the slider](docs/images/lebox-tiles-on.png) | ![The same view with the tiles removed, showing the four servos](docs/images/lebox-tiles-off.png) |
 
-The images are renders of the v0.2 design, not photos of a built box.
+An XY-R stage that carries the box and moves it sideways, towards and away from the arm, and round its vertical axis is designed and not yet built. It will let a policy be tested with the board in places it never saw in training. This software does not drive it yet.
 
 ## Status
 
-Early. The host software runs end to end on a simulated board. The driver for real servos is written but has only been tested against an emulated servo. [docs/bench-day.md](docs/bench-day.md) is the plan for its first run on loose servos, and [docs/box-day.md](docs/box-day.md) for the first run on the assembled box.
+The whole loop has run on real hardware: the box calibrates itself, sets up and labels teleoperated demonstrations, and resets and scores a trained policy with nobody touching it between episodes. One box, one arm and one site so far.
 
 | Piece | State |
 |---|---|
-| Module descriptors and unit scales | done |
-| Calibration file (save, load, sanity check) | done |
-| Board: read every module in real units | done |
-| Simulated servo bus | done |
-| `lebox monitor --sim` | done |
-| Feetech bus driver (`lebox ports`, `ping`, `setup-motors`) | written; not yet run on real servos |
-| Safe motion: `lebox move`, `reset`, `selftest` | done on the simulator; not yet run on real servos |
-| `lebox calibrate --bench` (loose servos, no stops) | done on the simulator |
-| `lebox calibrate`: finds each module's hard stops at the lowest torque that works | done on the simulator; not yet run on a real box |
-| Task files: one step or many, reach and hold steps, several wordings, table import; 13 built-in tasks | done |
-| Step codes: a task on one line, e.g. `C0 A2 D4 AS B0` | done |
-| LeBox Standard Test v1.0: 37 tasks in three levels, run and reported with `lebox suite` | done on the simulator |
-| Scorer and trace files | done |
-| `lebox task list`, `show`, `check` and `lebox score` | done |
-| `lebox task run`: reset, then score an episode live | done on the simulator |
-| `lebox-record` (LeRobot 0.7) | works with a real SO-101 arm, camera and box |
-| `lerobot-rollout --strategy.type=lebox` (LeRobot 0.7) | written; tested with stand-ins for the robot and policy, not yet run with a real arm |
+| Feetech bus driver (`lebox ports`, `ping`, `setup-motors`) | runs on the real box |
+| `lebox calibrate`: finds each module's hard stops at the lowest torque that works | runs on the real box; worked first time on all four modules |
+| Safe motion: `lebox move`, `reset`, `selftest` | runs on the real box |
+| Task files, step codes, scorer and trace files | done |
+| `lebox task run`: reset, then score an episode live | runs on the real box, with a hand playing the robot |
+| `lebox-record` (LeRobot 0.7) | runs with a real SO-101 arm, camera and box |
+| `lerobot-rollout --strategy.type=lebox` (LeRobot 0.7) | has run one task with a trained ACT policy on the real arm and box |
+| LeBox-42, the standard test (42 tasks) | draft; runs on the simulator, not yet run on the box or with a policy |
+| XY-R stage (board pose) | designed; not built, not driven by this software |
+| `lebox calibrate --bench` (loose servos, no stops) | done on the simulator; not run on hardware, because the box was assembled first |
+
+### First results (29 November to 1 December 2026)
+
+| Module | Travel found between stops (counts) | Design | Lowest torque limit that worked | Worst reset error, 20 random targets |
+|---|---|---|---|---|
+| switch | 957 | 956 | 12.5 % | 0.6 degrees |
+| valve | 3128 | 3118 | 7.5 % | 0.1 % of scale |
+| plunger | 394 | 378 | 10 % | about 0.4 mm |
+| slider | 734 | 735 | 10 % | about 0.2 mm |
+
+- Every reset took under 2 seconds. The reset errors are read from the servo's own encoder, so they show that the position loop converges, not where the part really is; a check against an outside measurement is still to do.
+- Recording: 36 of 40 demonstrations (each module from its middle to each end, five times) were completed in about ten minutes, with the box doing every reset, instruction and success check. Three of the four misses were on the valve. A second session, pushing the plunger in, gave 25 of 25.
+- Policy: an ACT policy trained on those 25 demonstrations pushed the plunger in 5 times out of 5, each attempt set up and scored by the box. Five attempts only say that the true rate is probably above about 57 %.
+- The servo's stored torque cap is not a hard ceiling: a higher limit written later is accepted. Protection of the printed parts rests on this software's own checks.
 
 The design is in [docs/software-spec.md](docs/software-spec.md).
 
@@ -136,7 +161,7 @@ start:
   dial: {range: [0, 30]}
   slider: {sample: [1, 2]}
 steps:
-  - say: ["Turn the blue valve to 50%", "Set the blue valve half open"]
+  - say: ["Turn the blue valve to 50", "Set the blue valve half open"]
     reach: {dial: 50}
     within_s: 20
   - say: "Wait 30 seconds"
@@ -156,11 +181,11 @@ lebox codes                                             # the 16 standard steps 
 lebox task run --sim "A1 B100 C4 D1 > C0 A2 D4 AS B0"   # start state > steps
 ```
 
-The LeBox Standard Test is a frozen set of 37 such tasks in three levels (one action, two or three, five or more) for comparing policies:
+LeBox-42 is the standard test for comparing policies: 42 numbered tasks in three levels (one action, two or three, five or more) and a control. Every task has a defined start for all four tiles, and each starts where the one before it ends, so the test runs as one tour that the box can also restart from any point. It is a draft; [docs/tasks.md](docs/tasks.md#the-standard-test-lebox-42) has the full table and the rules for training data.
 
 ```bash
 lebox suite list
-lebox suite run --sim --out runs/demo --episodes 1
+lebox suite run --sim --out runs/demo --episodes 1    # one round: tasks 1 to 42
 ```
 
 An episode is recorded as a trace: the position of every module over time, straight from the encoders. The outcome is computed from the task and the trace, never labelled by hand, so the same trace always scores the same and can be scored again later under a different definition.
@@ -203,17 +228,17 @@ lebox-record --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=fo
     --teleop.type=so101_leader --teleop.port=/dev/ttyACM2 --teleop.id=leader \
     --dataset.repo_id=$HF_USER/lebox_moves --box.port=/dev/ttyACM1
 
-# run the LeBox Standard Test with a trained policy
+# run LeBox-42 with a trained policy
 lerobot-rollout --strategy.type=lebox --strategy.port=/dev/ttyACM1 --strategy.out=runs/my_policy \
     --policy.path=$HF_USER/my_policy --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower
 lebox suite report runs/my_policy
 ```
 
-[docs/lerobot.md](docs/lerobot.md) is the guide. Recording has run with a real arm and box; testing a policy this way has not yet.
+[docs/lerobot.md](docs/lerobot.md) is the guide. Both have run with a real arm and box: recording on 30 November 2026, and a trained policy on 1 December.
 
 ## On real servos
 
-Not yet run on hardware. [docs/bench-day.md](docs/bench-day.md) is the first-run plan for loose servos, and it starts with read-only checks; [docs/box-day.md](docs/box-day.md) continues on the assembled box.
+[docs/box-day.md](docs/box-day.md) is the first-run plan for an assembled box, with the results of the first run. [docs/bench-day.md](docs/bench-day.md) is the plan for loose servos before assembly; it starts with read-only checks.
 
 ```bash
 lebox ports                                  # find the servo adapter
