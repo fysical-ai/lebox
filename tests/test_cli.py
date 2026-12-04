@@ -111,7 +111,7 @@ def test_task_list_shows_every_builtin_with_its_instruction():
     listed = dict(line.split(None, 1) for line in lines)
     assert listed["slider_to_3"] == "Move the slider to 3"
     assert listed["dial_open"] == "Open the valve fully"
-    assert listed["valve_wait_slider"].startswith("Turn the blue valve to 50%, then wait 30 seconds")
+    assert listed["valve_wait_slider"].startswith("Turn the blue valve to 50, then wait 30 seconds")
 
 
 def test_task_show_describes_a_builtin():
@@ -216,7 +216,7 @@ def test_task_show_lists_the_steps_of_a_longer_task():
     assert code == 0
     assert text.splitlines() == [
         "valve_wait_slider",
-        "  instruction  Turn the blue valve to 50%, then wait 30 seconds, then slide the slider to 5.",
+        "  instruction  Turn the blue valve to 50, then wait 30 seconds, then slide the slider to 5.",
         "  standard     dial=50±3 within 20s | hold 30s (-5s) | slider=5±0.15 within 20s",
         "  start        dial: anywhere from 0 to 30",
         "               slider: one of 1, 2",
@@ -250,7 +250,7 @@ def test_score_reports_how_far_a_longer_task_got(tmp_path):
 TABLE = (
     "kind,say,dial,slider,within_s,hold_s,early_s\n"
     "start,,0..30,1|2,,,\n"
-    "reach,Turn the blue valve to 50%,50,,20,,\n"
+    "reach,Turn the blue valve to 50,50,,20,,\n"
     "hold,Wait 30 seconds,,,,30,5\n"
     "reach,Slide the slider to 5,,5,20,,\n"
 )
