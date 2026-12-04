@@ -109,7 +109,7 @@ lebox suite run --port $PORT --out runs/hand --episodes 1 --level single
 lebox suite report runs/hand
 ```
 
-Eighteen episodes, one action each. Pass: the report matches what you did.
+Twenty episodes, one action each. Pass: the report matches what you did.
 
 ## If something goes wrong
 
@@ -124,14 +124,18 @@ Eighteen episodes, one action each. Pass: the report matches what you did.
 
 ## Results
 
+First run, 29 November 2026, on the first built box (Ubuntu host, 5 V supply).
+
 | Step | Result | Notes |
 |---|---|---|
-| 1 by hand | | |
-| 2 ping | | |
-| 3 calibrate slider | | |
-| 4 calibrate: travel per module | | |
-| 4 calibrate: torque per module | | |
-| 5 scales | | |
-| 6 selftest: worst error per module | | |
-| 7 task by hand | | |
-| 8 quick pass | | |
+| 1 by hand | all four modules move freely end to end | the plunger rod was printed without ring numbers |
+| 2 ping | four servos, ids 1 to 4 | `setup-motors` set the ids and a 30 % cap |
+| 3 calibrate slider | worked first time | |
+| 4 calibrate: travel per module | switch 957, valve 3128, plunger 394, slider 734 counts | design 956, 3118, 378, 735; the plunger is 4 % long, cause unknown |
+| 4 calibrate: torque per module | switch 12.5 %, valve 7.5 %, plunger 10 %, slider 10 % | the lowest limit that covered the design travel |
+| 5 scales | checked by hand in the monitor, looked right | not checked against a ruler or caliper |
+| 6 selftest: worst error per module | switch 0.6 deg, valve 0.1 %, plunger 0.08 of a ring (about 0.4 mm), slider 0.02 of a mark (about 0.2 mm) | 20 random targets each; every reset under 2 s |
+| 7 task by hand | `C4 > C0`: `success` | the box pulled the plunger out, a hand pushed it in |
+| 8 quick pass | not run | |
+
+Also found: with a stored torque cap of 300, a working limit of 800 was accepted, so the stored cap is not a hard ceiling.

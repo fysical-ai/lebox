@@ -14,7 +14,7 @@ VALVE_WAIT_SLIDER = {
     "name": "valve_wait_slider",
     "start": START,
     "steps": [
-        {"say": ["Turn the blue valve to 50%", "Set the blue valve half open"], "reach": {"dial": 50}, "within_s": 20},
+        {"say": ["Turn the blue valve to 50", "Set the blue valve half open"], "reach": {"dial": 50}, "within_s": 20},
         {"say": "Wait 30 seconds", "hold_s": 30, "early_s": 5},
         {"say": "Slide the slider to 5", "reach": {"slider": 5}, "within_s": 20},
     ],
@@ -67,10 +67,10 @@ def test_the_standard_description_is_generated_from_the_steps():
 
 
 def test_the_instruction_is_the_whole_sequence():
-    assert TASK.instruction == "Turn the blue valve to 50%, then wait 30 seconds, then slide the slider to 5."
+    assert TASK.instruction == "Turn the blue valve to 50, then wait 30 seconds, then slide the slider to 5."
     wordings = {TASK.sample_instruction(random.Random(seed)) for seed in range(40)}
     assert wordings == {
-        "Turn the blue valve to 50%, then wait 30 seconds, then slide the slider to 5.",
+        "Turn the blue valve to 50, then wait 30 seconds, then slide the slider to 5.",
         "Set the blue valve half open, then wait 30 seconds, then slide the slider to 5.",
     }
     assert TASK.sample_instruction(random.Random(3)) == TASK.sample_instruction(random.Random(3))
@@ -85,7 +85,7 @@ def test_a_whole_task_wording_takes_precedence_over_the_steps():
 def test_steps_without_wording_get_a_plain_generated_sentence():
     task = load_builtin("five_step_tour")
     assert task.instruction == (
-        "Set the red plunger to 0, then set the black switch to II, then set the white slider to 4, "
+        "Set the red plunger to 0, then set the black switch to position II, then set the white slider to 4, "
         "then put the black switch back where it started, then set the blue valve to CLOSED."
     )
     varied = make(
@@ -98,8 +98,8 @@ def test_steps_without_wording_get_a_plain_generated_sentence():
         ],
     )
     assert varied.instruction == (
-        "Set the blue valve to at least 75% and the white slider to 3, then wait 1 second, "
-        "then set the blue valve to at most 25%, then set the blue valve to between 40% and 60% "
+        "Set the blue valve to at least 75 and the white slider to 3, then wait 1 second, "
+        "then set the blue valve to at most 25, then set the blue valve to between 40 and 60 "
         "and the black switch to 20 degrees."
     )
 
@@ -346,7 +346,7 @@ def test_the_simulated_hand_solves_the_multi_step_builtins(name):
 
 TABLE = """kind,say,switch,dial,plunger,slider,tol_dial,within_s,hold_s,early_s
 start,,,0..30,,1|2,,,,
-reach,Turn the blue valve to 50% | Set the blue valve half open,,50,,,,20,,
+reach,Turn the blue valve to 50 | Set the blue valve half open,,50,,,,20,,
 hold,Wait 30 seconds | Pause for half a minute,,,,,,,30,5
 reach,Slide the slider to 5 | Move the white slider all the way to 5,,,,5,,20,,
 """

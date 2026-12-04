@@ -26,7 +26,7 @@ and a longer one as steps::
       dial: {range: [0, 30]}
       slider: {sample: [1, 2]}
     steps:
-      - say: ["Turn the blue valve to 50%", "Set the blue valve half open"]
+      - say: ["Turn the blue valve to 50", "Set the blue valve half open"]
         reach: {dial: 50}
         within_s: 20
       - say: "Wait 30 seconds"

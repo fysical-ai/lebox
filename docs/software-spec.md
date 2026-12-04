@@ -1,6 +1,6 @@
 # LeBox software spec v0.1 (21 Nov 2026)
 
-Status: high-level design agreed. Steps 1 to 3 of the build order are implemented and run end to end on a simulated board. The servo driver is tested against an emulated servo only; nothing has run on hardware yet. `docs/bench-day.md` is the plan for the first hardware run.
+Status (4 Dec 2026): implemented, and run on the real box and arm: servo setup, stop-finding calibration, reset, scoring, `lebox-record` and the `lebox` rollout strategy. The standard test is now LeBox-42 (a draft, see `docs/tasks.md`); it has run on the simulator only. `docs/box-day.md` holds the results of the first hardware run. The text below is the design as agreed in November; where it says a thing is not yet run, the README's status table is the up-to-date word.
 
 ## Decisions
 - The policy never sees box state. Its only inputs are the sensors (cameras, arm state). Box encoder readings are logged alongside each frame for scoring, not as observations.
@@ -108,7 +108,7 @@ Guide: `docs/lerobot.md`. Package: `lerobot_strategy_lebox/` in this repository,
 - `lerobot-rollout --strategy.type=lebox`: modelled on LeRobot's episodic strategy. Per episode: arm back to its start-up pose, box reset, `engine.set_task(instruction)`, fresh policy state, policy loop until the box says the episode is over. A dataset is optional; when one is recorded every frame carries `lebox.state`. A failed reset is recorded as `aborted`; three in a row stop the run.
 - `lebox-record`: LeRobot's own `record()` with its `record_loop` wrapped from outside, so every `lerobot-record` flag and all of its dataset handling are reused. The wrapper adds a short unrecorded phase to take the arm clear, the box reset, the per-episode instruction, and a watcher that ends the loop when the box sees the task done. Failed demonstrations are asked for again. Because it wraps a private function it refuses any LeRobot version other than 0.7.
 - Scoring change made for real-time use: a wait or a hold that lasts right up to the time limit now counts. Readings never land exactly on the limit, so the last one before it stands until then. Without this the control task `W10` would have failed on a real box at any sampling rate.
-- A policy has to be language-conditioned to take the standard test, since 37 tasks share four modules and only the instruction tells them apart.
+- A policy has to be language-conditioned to take the standard test, since its tasks share four modules and only the instruction tells them apart.
 
 ## Reset
 The start state belongs to the task (fixed or sampled); `lebox home set` captures a default base environment. Sequence: confirm arm parked clear -> torque on, capped -> drive each module to target, always approaching from the same side -> verify -> torque off -> confirm it stayed -> log actual start. A stall during reset stops and flags the episode.

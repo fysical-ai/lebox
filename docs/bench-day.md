@@ -184,7 +184,7 @@ Pass: every outcome matches what your hand did.
 
 ## Results
 
-Fill in as you go.
+The first box was assembled before its servos were tried loose, so this plan has not been run; the first hardware results are in [box-day.md](box-day.md). Fill in as you go.
 
 | Item | Result |
 |---|---|

@@ -24,7 +24,7 @@ from .motion import Clock, MotionError, MotionSettings, SimClock
 from .scorer import Result, ScoreError, Scorer, score
 from .stops import StopSettings, calibrate_board
 from .task import Start, Task, TaskError, builtin_names, find_task, load_builtin, table_to_dict
-from .suite import SuiteError, load_results, load_suite, run_suite, summarise
+from .suite import SuiteError, load_results, load_suite, longest_run, run_suite, summarise
 from .trace import TraceError, load_trace, save_trace
 
 BAR_WIDTH = 25
@@ -694,14 +694,17 @@ def _codes(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
 
 def _suite_list(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     suite = load_suite(args.suite)
-    out.write(f"{suite.name} v{suite.version}: {len(suite.tasks)} tasks, {suite.episodes} episodes each\n")
+    each = "rounds" if suite.order == "rounds" else "episodes each"
+    out.write(f"{suite.name} v{suite.version}: {len(suite.tasks)} tasks, {suite.episodes} {each}\n")
     for level in suite.levels:
         out.write(f"\n{level}: {suite.titles[level]}\n")
         for group in suite.groups(level):
             out.write(f"  {group}: {suite.titles[f'{level}/{group}']}\n")
             for item in suite.tasks:
                 if (item.level, item.group) == (level, group):
-                    out.write(f"    {item.code}\n")
+                    number = f"{item.id:>3}  " if item.id is not None else ""
+                    pose = "   pose X {:g} Y {:g} R {:g}".format(*item.pose) if item.pose else ""
+                    out.write(f"    {number}{item.code}{pose}\n")
     return 0
 
 
@@ -733,12 +736,15 @@ def _suite_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     session = open_session(args, hooks)
     skill = {"solve": 1.0, "mixed": 0.8, "idle": 1.0}[args.sim_play]
     total = (args.episodes or suite.episodes) * sum(1 for item in suite.tasks if not args.level or item.level in args.level)
+    if any(item.pose for item in suite.tasks):
+        out.write("Board poses are written to the results but not carried out: the XY-R stage is not driven yet.\n")
     done = {"n": 0}
 
     def progress(record: dict) -> None:
         done["n"] += 1
         result = record["result"]
-        out.write(f"{done['n']:>4}/{total}  {record['level']:<8}{record['code']:<24}{result['outcome']}\n")
+        number = f"{record['id']:>3} " if "id" in record else ""
+        out.write(f"{done['n']:>4}/{total}  {record['level']:<8}{number}{record['code']:<24}{result['outcome']}\n")
         out.flush()
 
     records = run_suite(
@@ -755,6 +761,7 @@ def _suite_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     )
     title = f"{suite.name} v{suite.version}: {args.episodes or suite.episodes} episode(s) per task, {args.wording} wording"
     out.write("\n".join(describe_summary(summarise(records), title)) + "\n")
+    out.write(f"Longest run of successes in a row: {longest_run(records)} of {len(records)}\n")
     out.write(f"Results saved to {Path(args.out) / 'results.jsonl'}\n")
     return 0
 
@@ -764,6 +771,7 @@ def _suite_report(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
     first = records[0]
     title = f"{first['suite']} v{first['version']}: {len(records)} episodes, {first['wording']} wording"
     out.write("\n".join(describe_summary(summarise(records), title)) + "\n")
+    out.write(f"Longest run of successes in a row: {longest_run(records)} of {len(records)}\n")
     return 0
 
 
@@ -944,7 +952,7 @@ def build_parser() -> argparse.ArgumentParser:
     suite = commands.add_parser("suite", help="the standard test: list it, run it, report on a run")
     suite_commands = suite.add_subparsers(dest="suite_command", required=True, metavar="action")
     suite_list = suite_commands.add_parser("list", help="show the levels and tasks of the standard test")
-    suite_list.add_argument("--suite", metavar="FILE", help="a suite file, instead of the built-in standard test")
+    suite_list.add_argument("--suite", metavar="FILE", help="a suite file, or v1 for the older built-in test (default: LeBox-42)")
     suite_list.set_defaults(run=_suite_list)
     suite_run = suite_commands.add_parser(
         "run",
@@ -953,7 +961,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _board_options(suite_run)
     _motion_options(suite_run)
-    suite_run.add_argument("--suite", metavar="FILE", help="a suite file, instead of the built-in standard test")
+    suite_run.add_argument("--suite", metavar="FILE", help="a suite file, or v1 for the older built-in test (default: LeBox-42)")
     suite_run.add_argument("--out", required=True, metavar="DIR", help="folder for results.jsonl and the traces")
     suite_run.add_argument("--episodes", type=int, metavar="N", help="episodes per task (default: the suite's own number)")
     suite_run.add_argument("--level", action="append", metavar="ID", help="run this level only (repeatable)")

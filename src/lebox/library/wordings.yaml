@@ -5,15 +5,15 @@
 # {n} in the wait and put-back entries is filled in when the step is built.
 
 A0:
-  - Set the black switch to O
+  - Set the black switch to the middle position (O)
   - Move the black switch to the middle position
   - Switch the black switch off
 A1:
-  - Set the black switch to I
+  - Set the black switch to position I
   - Flip the black switch to position I
   - Throw the black switch over to I
 A2:
-  - Set the black switch to II
+  - Set the black switch to position II
   - Flip the black switch to position II
   - Throw the black switch over to II
 
@@ -22,15 +22,15 @@ B0:
   - Close the blue valve
   - Turn the blue valve all the way closed
 B25:
-  - Set the blue valve to 25%
+  - Set the blue valve to 25
   - Turn the blue valve to 25
   - Open the blue valve a quarter of the way
 B50:
-  - Set the blue valve to 50%
+  - Set the blue valve to 50
   - Turn the blue valve to 50
   - Set the blue valve half open
 B75:
-  - Set the blue valve to 75%
+  - Set the blue valve to 75
   - Turn the blue valve to 75
   - Open the blue valve three quarters of the way
 B100:
