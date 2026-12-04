@@ -44,6 +44,11 @@ The backgrounds of these two photos were removed; the box and the arms are as ph
 
 An XY-R stage that carries the box and moves it sideways, towards and away from the arm, and round its vertical axis is designed and not yet built. It will let a policy be tested with the board in places it never saw in training. This software does not drive it yet.
 
+<p align="center">
+  <img src="docs/images/lebox-stage.gif" width="720" alt="Animation of the CAD model of the XY-R stage: the box slides sideways beside the SO-101 arm, turns on its turntable seen from above, and the stacked sheets lift apart to show the racks, gears and turntable">
+</p>
+<p align="center"><em>The XY-R stage, animated from the CAD model (design v0.6; not built). The box slides sideways, turns, and the layers lift apart to show the drives. The arm is shown in one fixed pose.</em></p>
+
 ## Status
 
 The whole loop has run on real hardware: the box calibrates itself, sets up and labels teleoperated demonstrations, and resets and scores a trained policy with nobody touching it between episodes. One box, one arm and one site so far.
