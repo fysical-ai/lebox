@@ -32,8 +32,8 @@ BAR_WIDTH = 25
 SIM_CAP = 300
 
 NO_BOARD = (
-    "Which board? Give --port for a real one (for example --port /dev/ttyACM0; 'lebox ports' lists them)\n"
-    "or --sim for the simulated board."
+    "Which board? Give --port for a real one (for example --port /dev/ttyACM0; 'lebox ports' lists them),\n"
+    "set LEBOX_PORT, or give --sim for the simulated board."
 )
 
 
@@ -857,7 +857,12 @@ def _score(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
 
 def _board_options(parser: argparse.ArgumentParser) -> None:
     group = parser.add_argument_group("board")
-    group.add_argument("--port", metavar="PORT", help="serial port of the servo adapter, e.g. /dev/ttyACM0")
+    group.add_argument(
+        "--port",
+        metavar="PORT",
+        default=os.environ.get("LEBOX_PORT") or None,
+        help="serial port of the servo adapter, e.g. /dev/ttyACM0 (default: $LEBOX_PORT)",
+    )
     group.add_argument("--sim", action="store_true", help="use the simulated board")
     group.add_argument("--board-id", default="box", metavar="NAME", help="which calibration to use (default: box)")
     group.add_argument("--calibration", metavar="FILE", help="calibration file, instead of the one for --board-id")

@@ -77,6 +77,29 @@ def test_ping_on_a_real_bus_reads_only_and_warns_about_a_missing_cap(home):
     assert not fake.is_open
 
 
+def test_the_port_can_come_from_lebox_port(home, monkeypatch):
+    monkeypatch.setenv("LEBOX_PORT", "/dev/from-env")
+    opened = []
+    fake = FakeSerial((1,))
+    hooks = serial_hooks(fake)
+    open_bus = hooks.open_bus
+
+    def remember(port):
+        opened.append(port)
+        return open_bus(port)
+
+    hooks.open_bus = remember
+    assert run("ping", hooks=hooks)[0] == 0
+    assert run("ping", "--port", "/dev/given", hooks=hooks)[0] == 0
+    assert opened == ["/dev/from-env", "/dev/given"]
+
+
+def test_without_a_port_or_lebox_port_the_command_says_how_to_give_one(home, monkeypatch, capsys):
+    monkeypatch.delenv("LEBOX_PORT", raising=False)
+    code, _ = run("ping")
+    assert code == 2 and "LEBOX_PORT" in capsys.readouterr().err
+
+
 def test_ping_reports_when_nothing_answers(home):
     code, text = run("ping", "--port", "/dev/fake", hooks=serial_hooks(FakeSerial(())))
     assert code == 1 and "No servo answered" in text
