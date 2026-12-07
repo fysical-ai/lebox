@@ -25,8 +25,6 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 import numpy as np
-
-from lebox import DEFAULT_MODULES, BoxOptions, BoxSession, MotionError, summarise
 from lerobot.datasets import VideoEncodingManager
 from lerobot.processor import transition_to_robot_action
 from lerobot.rollout import RolloutContext, RolloutStrategy, RolloutStrategyConfig
@@ -35,6 +33,8 @@ from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.cycle_timer import CycleTimer
 from lerobot.utils.feature_utils import build_dataset_frame
 from lerobot.utils.keyboard_input import init_keyboard_listener
+
+from lebox import DEFAULT_MODULES, BoxOptions, BoxSession, MotionError, summarise
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,9 @@ class LeboxStrategy(RolloutStrategy):
         self._session = self.config.open()
         logger.info(
             "LeBox: %d episodes planned (%d already done), results in %s",
-            self._session.remaining, self._session.skipped, self._session.out,
+            self._session.remaining,
+            self._session.skipped,
+            self._session.out,
         )
         self._init_engine(ctx)
         self._listener, self._events = init_keyboard_listener()
@@ -116,7 +118,8 @@ class LeboxStrategy(RolloutStrategy):
                         failed_resets += 1
                         if failed_resets >= MAX_FAILED_RESETS:
                             raise RuntimeError(
-                                f"the box could not be reset {MAX_FAILED_RESETS} times in a row; stopping. Last error: {exc}"
+                                f"the box could not be reset {MAX_FAILED_RESETS} times in a row; stopping. "
+                                f"Last error: {exc}"
                             ) from exc
                         continue
                     failed_resets = 0
@@ -146,7 +149,10 @@ class LeboxStrategy(RolloutStrategy):
                     result = record["result"]
                     logger.info(
                         "LeBox: %s (%d of %d steps, %.1f s)",
-                        result["outcome"], result["steps_completed"], result["steps_total"], result["duration_s"],
+                        result["outcome"],
+                        result["steps_completed"],
+                        result["steps_total"],
+                        result["duration_s"],
                     )
                     if dataset is not None:
                         dataset.save_episode()
@@ -158,7 +164,9 @@ class LeboxStrategy(RolloutStrategy):
                     with contextlib.suppress(Exception):
                         dataset.save_episode()
 
-    def _policy_loop(self, ctx: RolloutContext, session: BoxSession, events: dict[str, bool], timer: CycleTimer) -> bool:
+    def _policy_loop(
+        self, ctx: RolloutContext, session: BoxSession, events: dict[str, bool], timer: CycleTimer
+    ) -> bool:
         """Let the policy act until the box says the episode is over. Returns True if a person stopped it."""
         engine = self._require_engine()
         interpolator = self._require_interpolator()
@@ -198,7 +206,9 @@ class LeboxStrategy(RolloutStrategy):
                         frame = {
                             **build_dataset_frame(features, obs_processed, prefix=OBS_STR),
                             **build_dataset_frame(features, transition_to_robot_action(step), prefix=ACTION),
-                            STATE_COLUMN: np.array([values.get(name, np.nan) for name in MODULE_NAMES], dtype=np.float32),
+                            STATE_COLUMN: np.array(
+                                [values.get(name, np.nan) for name in MODULE_NAMES], dtype=np.float32
+                            ),
                             "task": engine.dispatched_task,
                         }
                         dataset.add_frame(frame)
@@ -219,7 +229,10 @@ class LeboxStrategy(RolloutStrategy):
                     if row.group == "all":
                         logger.info(
                             "LeBox %s: %d of %d episodes succeeded (%.0f %%)",
-                            row.level or "task", row.successes, row.episodes, 100 * row.rate,
+                            row.level or "task",
+                            row.successes,
+                            row.episodes,
+                            100 * row.rate,
                         )
                 logger.info("LeBox: full report with: lebox suite report %s", out)
         if ctx.data.dataset is not None:

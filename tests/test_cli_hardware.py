@@ -4,8 +4,8 @@ import io
 import json
 
 import pytest
-
 from fake_serial import FakeSerial, new_memory
+
 from lebox import Calibration, load_trace
 from lebox.cli import Hooks, main
 from lebox.feetech import FeetechBus
@@ -75,6 +75,29 @@ def test_ping_on_a_real_bus_reads_only_and_warns_about_a_missing_cap(home):
     # Nothing was written to any servo: every packet sent was a ping or a read.
     assert {packet[4] for packet in fake.written} <= {0x01, 0x02}
     assert not fake.is_open
+
+
+def test_the_port_can_come_from_lebox_port(home, monkeypatch):
+    monkeypatch.setenv("LEBOX_PORT", "/dev/from-env")
+    opened = []
+    fake = FakeSerial((1,))
+    hooks = serial_hooks(fake)
+    open_bus = hooks.open_bus
+
+    def remember(port):
+        opened.append(port)
+        return open_bus(port)
+
+    hooks.open_bus = remember
+    assert run("ping", hooks=hooks)[0] == 0
+    assert run("ping", "--port", "/dev/given", hooks=hooks)[0] == 0
+    assert opened == ["/dev/from-env", "/dev/given"]
+
+
+def test_without_a_port_or_lebox_port_the_command_says_how_to_give_one(home, monkeypatch, capsys):
+    monkeypatch.delenv("LEBOX_PORT", raising=False)
+    code, _ = run("ping")
+    assert code == 2 and "LEBOX_PORT" in capsys.readouterr().err
 
 
 def test_ping_reports_when_nothing_answers(home):

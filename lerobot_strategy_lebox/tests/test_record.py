@@ -5,22 +5,26 @@ from unittest.mock import MagicMock
 
 import draccus
 import pytest
+from lerobot.scripts import lerobot_record
 
 import lerobot_strategy_lebox.record as module
 from lebox import BoxOptions
 from lebox.suite import load_results
-from lerobot.scripts import lerobot_record
 from lerobot_strategy_lebox.record import LeboxRecordConfig, box_loop
 
 ROBOT = [
-    "--robot.type=so101_follower", "--robot.port=/dev/ttyACM0", "--robot.id=follower",
-    "--teleop.type=so101_leader", "--teleop.port=/dev/ttyACM2", "--teleop.id=leader",
+    "--robot.type=so101_follower",
+    "--robot.port=/dev/ttyACM0",
+    "--robot.id=follower",
+    "--teleop.type=so101_leader",
+    "--teleop.port=/dev/ttyACM2",
+    "--teleop.id=leader",
     "--dataset.repo_id=user/lebox_moves",
 ]
 
 
 def parse(*flags):
-    import lerobot.robots.so_follower  # noqa: F401  (registers the robot and teleoperator types)
+    import lerobot.robots.so_follower
     import lerobot.teleoperators.so_leader  # noqa: F401
 
     return draccus.parse(LeboxRecordConfig, args=[*ROBOT, "--play_sounds=false", *flags])
@@ -85,9 +89,17 @@ def lerobot_record_stand_in(session_holder, saved):
         recorded = 0
         while recorded < cfg.dataset.num_episodes and not events["stop_recording"]:
             lerobot_record.log_say(f"Recording episode {recorded}", True)
-            lerobot_record.record_loop(events=events, dataset=dataset, control_time_s=cfg.dataset.episode_time_s, single_task=cfg.dataset.single_task, fps=30)
+            lerobot_record.record_loop(
+                events=events,
+                dataset=dataset,
+                control_time_s=cfg.dataset.episode_time_s,
+                single_task=cfg.dataset.single_task,
+                fps=30,
+            )
             if not events["stop_recording"] and (recorded < cfg.dataset.num_episodes - 1 or events["rerecord_episode"]):
-                lerobot_record.record_loop(events=events, control_time_s=cfg.dataset.reset_time_s, single_task=cfg.dataset.single_task, fps=30)
+                lerobot_record.record_loop(
+                    events=events, control_time_s=cfg.dataset.reset_time_s, single_task=cfg.dataset.single_task, fps=30
+                )
             if events["rerecord_episode"]:
                 events["rerecord_episode"] = False
                 events["exit_early"] = False
@@ -127,7 +139,12 @@ def recording(tmp_path, monkeypatch):
         monkeypatch.setattr(lerobot_record, "log_say", lambda text, *args, **kwargs: spoken.append(text))
         monkeypatch.setattr(lerobot_record.record, "__wrapped__", lerobot_record_stand_in(operators, saved))
         module.record.__wrapped__(cfg)
-        return cfg, operators[0], saved, load_results(tmp_path / "run") if (tmp_path / "run" / "results.jsonl").stat().st_size else []
+        return (
+            cfg,
+            operators[0],
+            saved,
+            load_results(tmp_path / "run") if (tmp_path / "run" / "results.jsonl").stat().st_size else [],
+        )
 
     return start
 
@@ -140,7 +157,8 @@ def test_each_demonstration_is_reset_instructed_and_ended_by_the_box(recording):
     assert operator.calls[1][1] == 0.5 and operator.calls[0][1] == 25.0  # the task's time limit plus a margin
     assert saved == ["Set the white slider to 3"] * 2  # the instruction recorded with every frame
     assert [(record["episode"], record["result"]["outcome"], record["dataset_episode"]) for record in records] == [
-        (0, "success", 0), (1, "success", 1),
+        (0, "success", 0),
+        (1, "success", 1),
     ]
     assert all(record["result"]["duration_s"] < 5 for record in records)  # ended when done, not at the time limit
     assert lerobot_record.record_loop is operator  # LeRobot's loop is put back afterwards

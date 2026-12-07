@@ -1,6 +1,6 @@
 import pytest
-
 from fake_serial import FakeSerial
+
 from lebox.bus import BusError
 from lebox.feetech import FeetechBus, build_packet, checksum
 

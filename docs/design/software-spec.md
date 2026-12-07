@@ -1,6 +1,8 @@
 # LeBox software spec v0.1 (21 Nov 2026)
 
-Status (4 Dec 2026): implemented, and run on the real box and arm: servo setup, stop-finding calibration, reset, scoring, `lebox-record` and the `lebox` rollout strategy. The standard test is now LeBox-42 (a draft, see `docs/tasks.md`); it has run on the simulator only. `docs/box-day.md` holds the results of the first hardware run. The text below is the design as agreed in November; where it says a thing is not yet run, the README's status table is the up-to-date word.
+> This is the design record: the software as agreed in November 2026, kept for the reasoning behind it. It is not updated as the code changes. For how things work now, see the [guides](../guides/); for what has run on hardware, see the README's status table and [results](../results/).
+
+Status (4 Dec 2026): implemented, and run on the real box and arm: servo setup, stop-finding calibration, reset, scoring, `lebox-record` and the `lebox` rollout strategy. The standard test is now LeBox-42 (a draft, see [guides/tasks.md](../guides/tasks.md)); it has run on the simulator only.
 
 ## Decisions
 - The policy never sees box state. Its only inputs are the sensors (cameras, arm state). Box encoder readings are logged alongside each frame for scoring, not as observations.
@@ -64,7 +66,7 @@ So the servo at its cap loads the valve and switch stops about as much as the ro
 Not covered: fatigue over thousands of resets (a reset stops at the working range, 2 degrees short of the valve and switch stops, so only calibration and faults reach them).
 
 ## Tasks and success
-The task format and the scoring rules are described in full in `docs/tasks.md`. In short: a task is an ordered list of reach and hold steps with relative time windows; the robot gets the whole instruction up front; the steps are the definition and the wording is a separate layer; a standard description is generated from the steps. What follows in this section is the original one-step design, which is now the one-step case.
+The task format and the scoring rules are described in full in [guides/tasks.md](../guides/tasks.md). In short: a task is an ordered list of reach and hold steps with relative time windows; the robot gets the whole instruction up front; the steps are the definition and the wording is a separate layer; a standard description is generated from the steps. What follows in this section is the original one-step design, which is now the one-step case.
 
 Three layers: state (raw encoders, logged every frame), task (written once), outcome (computed, never hand-labelled). Any episode can be re-scored later under a new definition.
 
@@ -94,7 +96,7 @@ timeout_s: 30
 
 ## Driver and motion, as implemented
 - `feetech.py` speaks the Feetech serial protocol directly through pyserial at 1 Mbit/s, so it does not depend on a LeRobot version. Registers used: model (3), id (5), stored maximum torque (16), torque switch (40), goal position (42), working torque limit (48), lock (55), present position (56), voltage (62), temperature (63).
-- The Feetech memory table says the stored maximum torque is copied to the working limit at power-on. Whether the servo also refuses a higher working limit afterwards is not documented; bench-day step 4 tests it.
+- The Feetech memory table says the stored maximum torque is copied to the working limit at power-on. Whether the servo also refuses a higher working limit afterwards is not documented; bench-test step 4 tests it; on the first box a higher working limit was accepted (see [results](../results/2026-11-29-first-box.md)).
 - `motion.py` is the only code that enables torque. Per move: refuse unless the stored cap is at or below 40 %; write the working limit (default 15 %) and read it back; enable torque with the goal on the present position; advance the goal at 800 counts/s (about 70 deg/s), never more than 60 counts ahead of the servo; no progress for 0.25 s is a stall and releases at once, unless the servo is at rest within 25 counts of the target, which counts as arrived and is reported as the error; torque is always off at the end.
 - `lebox setup-motors` assigns ids 1-4 one servo at a time and stores a 30 % cap.
 - `lebox calibrate --bench` is for loose servos without stops: the present position becomes mid-travel and the design travel sets the ends.
@@ -102,7 +104,7 @@ timeout_s: 30
 - Not yet done from the rules above: approaching from the same side.
 
 ## LeRobot link, as implemented (29 Nov)
-Guide: `docs/lerobot.md`. Package: `lerobot_strategy_lebox/` in this repository, a distribution of its own because LeRobot discovers strategies by distribution name.
+Guide: [guides/lerobot.md](../guides/lerobot.md). Package: `lerobot_strategy_lebox/` in this repository, a distribution of its own because LeRobot discovers strategies by distribution name.
 
 - `session.py` (core, no LeRobot needed): `BoxSession` gives a control loop that belongs to someone else the three things LeBox does around an episode: `begin()` resets the box, `go()` starts scoring, `end()` writes the record and the trace. The box is read on its own thread (30 a second) so a slow serial adapter cannot hold up the robot's loop. Records have the format of `lebox suite run`, so `lebox suite report` reads them. A run can be resumed. Plans: a suite, one task, or the 52 single moves between standard states.
 - `lerobot-rollout --strategy.type=lebox`: modelled on LeRobot's episodic strategy. Per episode: arm back to its start-up pose, box reset, `engine.set_task(instruction)`, fresh policy state, policy loop until the box says the episode is over. A dataset is optional; when one is recorded every frame carries `lebox.state`. A failed reset is recorded as `aborted`; three in a row stop the run.
@@ -117,12 +119,12 @@ The start state belongs to the task (fixed or sampled); `lebox home set` capture
 `lebox setup-motors`, `lebox calibrate`, `lebox monitor`, `lebox move`, `lebox reset`, `lebox home set`, `lebox selftest`, `lebox task list|check`, `lebox-record`, `lerobot-rollout --strategy.type=lebox`, `lebox report`.
 
 ## Build order
-1. `Board` + `monitor`, plus a simulated board for development without hardware. **Done, simulated board only.**
-2. Feetech bus driver, then `calibrate`, `move`, `reset`, `selftest` (reset repeatability is a paper result). **Written and passing on the simulator; first hardware run pending.** Calibration: the bench version for loose servos and the stop-finding version for the assembled box are both written; neither has run on hardware.
-3. Tasks + scorer. **Done on the simulated board**; testing by hand on the real box follows the driver.
-4. `lebox-record`. **Written against LeRobot 0.7.0 (29 Nov); tested with stand-ins, not with a real arm.**
-5. Rollout strategy. **The same.**
-6. `report`, then the overnight sweep over checkpoints.
+1. `Board` + `monitor`, plus a simulated board for development without hardware. **Done; runs on the real box.**
+2. Feetech bus driver, then `calibrate`, `move`, `reset`, `selftest` (reset repeatability is a paper result). **Done; runs on the real box (29 Nov).** Stop-finding calibration ran on the assembled box; the bench version for loose servos has not run on hardware.
+3. Tasks + scorer. **Done; run by hand on the real box (29 Nov).**
+4. `lebox-record`. **Done; ran with a real arm, camera and box (30 Nov).**
+5. Rollout strategy. **Done; ran a trained ACT policy on the real arm and box (1 Dec).**
+6. `report` (**done**, `lebox suite report`), then the overnight sweep over checkpoints (not started).
 
 Steps 1-3 need neither the arm nor a policy.
 

@@ -8,3 +8,11 @@ dist/
 venv/
 .DS_Store
 runs/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+*.egg
+.idea/
+.vscode/

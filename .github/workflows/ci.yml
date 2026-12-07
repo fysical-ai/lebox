@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uvx ruff@0.17.6 check .
+      - run: uvx ruff@0.17.6 format --check .
+
+  test:
+    name: test (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+      - run: uv pip install -e ".[dev]"
+      - run: pytest --cov --cov-report=term --cov-report=xml
+      - name: The command line runs end to end on the simulator
+        run: |
+          lebox --version
+          lebox task list
+          lebox monitor --sim --once
+          lebox task run --sim slider_to_3 --seed 1
+          lebox suite run --sim --out "$RUNNER_TEMP/suite" --episodes 1 --level single
+          lebox suite report "$RUNNER_TEMP/suite"
+
+  lerobot:
+    name: lerobot plugin (LeRobot 0.7, Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          activate-environment: true
+      - name: Install (CPU-only PyTorch)
+        run: >
+          uv pip install
+          --extra-index-url https://download.pytorch.org/whl/cpu
+          --index-strategy unsafe-best-match
+          -e . -e "./lerobot_strategy_lebox[dev]"
+      - run: pytest
+        working-directory: lerobot_strategy_lebox
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv build --out-dir dist .
+      - run: uv build --out-dir dist lerobot_strategy_lebox
+      - run: uvx twine check --strict dist/*
+      - name: The wheel installs and carries its task files
+        run: |
+          uv venv /tmp/wheel
+          uv pip install --python /tmp/wheel dist/lebox-*.whl
+          /tmp/wheel/bin/lebox task list
+          /tmp/wheel/bin/lebox suite list

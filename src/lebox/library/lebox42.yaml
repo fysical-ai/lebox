@@ -9,7 +9,7 @@
 # - Run in rounds: tasks 1 to 42 in order, then again.
 # - The plunger is only ever all the way in (C0) or out (C4).
 # - No step turns the valve more than half its travel.
-# - Draft: the poses are provisional (see docs/tasks.md) and the number of
+# - Draft: the poses are provisional (see docs/guides/tasks.md) and the number of
 #   rounds is not settled. Changing a task, a start or a pose makes a new version.
 
 name: LeBox-42

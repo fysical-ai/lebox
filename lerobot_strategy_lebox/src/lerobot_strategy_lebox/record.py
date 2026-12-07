@@ -36,11 +36,12 @@ import logging
 import threading
 from dataclasses import dataclass, field
 
-from lebox import BoxOptions, BoxSession, MotionError
 from lerobot.configs import parser
 from lerobot.scripts import lerobot_record
 from lerobot.scripts.lerobot_record import RecordConfig
 from lerobot.utils.utils import log_say
+
+from lebox import BoxOptions, BoxSession, MotionError
 
 logger = logging.getLogger(__name__)
 
@@ -200,11 +201,13 @@ def record(cfg: LeboxRecordConfig):
 
 def _report(session: BoxSession) -> None:
     """Say at the end what was saved and what was not completed."""
-    records = session.records[session.skipped:]
+    records = session.records[session.skipped :]
     if not records:
         return
     missed = [record["code"] for record in records if not record["result"]["success"]]
-    logger.info("LeBox: %d of %d demonstrations completed. Results in %s", len(records) - len(missed), len(records), session.out)
+    logger.info(
+        "LeBox: %d of %d demonstrations completed. Results in %s", len(records) - len(missed), len(records), session.out
+    )
     if missed:
         logger.info("LeBox: not completed: %s", ", ".join(missed))
 

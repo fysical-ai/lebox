@@ -1,6 +1,5 @@
 """The lebox rollout strategy, driven with LeRobot's real classes around a stand-in robot and policy."""
 
-import json
 import threading
 import time
 from dataclasses import dataclass
@@ -10,11 +9,11 @@ from unittest.mock import MagicMock
 import draccus
 import numpy as np
 import pytest
-
-import lerobot_strategy_lebox.strategy as module
-from lebox.suite import load_results
 from lerobot.rollout.configs import RolloutStrategyConfig
 from lerobot.rollout.strategies import create_strategy
+
+import lerobot_strategy_lebox.strategy as module
+from lebox.suite import load_results, load_suite
 from lerobot_strategy_lebox import LeboxStrategy, LeboxStrategyConfig
 
 
@@ -29,12 +28,25 @@ def parse(*flags):
 
 def test_lerobot_finds_the_strategy_and_its_flags():
     assert "lebox" in RolloutStrategyConfig.get_known_choices()
-    cfg = parse("--strategy.port=/dev/ttyACM1", "--strategy.levels=[single,long]", "--strategy.episodes=2", "--strategy.park=false")
+    cfg = parse(
+        "--strategy.port=/dev/ttyACM1",
+        "--strategy.levels=[single,long]",
+        "--strategy.episodes=2",
+        "--strategy.park=false",
+    )
     assert isinstance(cfg, LeboxStrategyConfig) and cfg.type == "lebox"
-    assert (cfg.port, cfg.levels, cfg.episodes, cfg.park, cfg.out) == ("/dev/ttyACM1", ["single", "long"], 2, False, "runs/lebox")
+    assert (cfg.port, cfg.levels, cfg.episodes, cfg.park, cfg.out) == (
+        "/dev/ttyACM1",
+        ["single", "long"],
+        2,
+        False,
+        "runs/lebox",
+    )
     assert cfg.dataset_mode == "optional" and not cfg.supports_sim_robot
     assert isinstance(create_strategy(cfg), LeboxStrategy)
-    assert len(cfg.plan()) == 2 * 28
+    # Two episodes of every LeBox-42 task in the two levels asked for.
+    asked = [task for task in load_suite("lebox42").tasks if task.level in ("single", "long")]
+    assert len(cfg.plan()) == 2 * len(asked)
     # The box state is a dataset column of its own, and not an observation, so no policy is fed it.
     assert cfg.extra_dataset_features() == {
         "lebox.state": {"dtype": "float32", "shape": (4,), "names": ["switch", "dial", "plunger", "slider"]}
@@ -78,8 +90,13 @@ class Rig:
         self.ctx = SimpleNamespace(
             runtime=SimpleNamespace(
                 cfg=SimpleNamespace(
-                    fps=fps, interpolation_multiplier=1, interactive=False, status_interval_s=0.0, device="cpu",
-                    use_torch_compile=False, return_to_initial_position=False,
+                    fps=fps,
+                    interpolation_multiplier=1,
+                    interactive=False,
+                    status_interval_s=0.0,
+                    device="cpu",
+                    use_torch_compile=False,
+                    return_to_initial_position=False,
                     policy=SimpleNamespace(pretrained_path="user/act_lebox"),
                 ),
                 shutdown_event=threading.Event(),
@@ -103,7 +120,9 @@ class Rig:
         monkeypatch.setattr(LeboxStrategy, "_start_episode", lambda self, robot, timer: None)
         monkeypatch.setattr(LeboxStrategy, "_handle_warmup", lambda self, compile, timer: False)
         monkeypatch.setattr(LeboxStrategy, "_log_telemetry", lambda self, *args: None)
-        monkeypatch.setattr(LeboxStrategy, "_process_observation_and_notify", lambda self, processors, obs: {"state": 1})
+        monkeypatch.setattr(
+            LeboxStrategy, "_process_observation_and_notify", lambda self, processors, obs: {"state": 1}
+        )
         monkeypatch.setattr(LeboxStrategy, "_teardown_hardware", lambda self, hw, return_to_initial_position=True: None)
 
     def _frame(self, frame):
@@ -150,7 +169,9 @@ def run(strategy, rig):
 
 
 def test_a_policy_plays_tasks_and_the_box_resets_scores_and_records(tmp_path, monkeypatch):
-    cfg = parse("--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=2")
+    cfg = parse(
+        "--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=2"
+    )
     strategy = create_strategy(cfg)
     rig = Rig(strategy, monkeypatch, with_dataset=True)
     rig.plays[("D1 > D3", 0)] = lambda session: place(session, "slider", 3.0)  # solves it at once
@@ -182,7 +203,9 @@ def test_a_policy_plays_tasks_and_the_box_resets_scores_and_records(tmp_path, mo
 
 
 def test_without_a_dataset_only_the_results_are_written(tmp_path, monkeypatch):
-    cfg = parse("--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=C4 > C0", "--strategy.park=false")
+    cfg = parse(
+        "--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=C4 > C0", "--strategy.park=false"
+    )
     strategy = create_strategy(cfg)
     rig = Rig(strategy, monkeypatch)
     rig.plays[("C4 > C0", 0)] = lambda session: place(session, "plunger", 0.0)
@@ -193,7 +216,9 @@ def test_without_a_dataset_only_the_results_are_written(tmp_path, monkeypatch):
 
 
 def test_an_episode_can_be_run_again_and_the_run_can_be_stopped(tmp_path, monkeypatch):
-    cfg = parse("--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=3")
+    cfg = parse(
+        "--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=3"
+    )
     strategy = create_strategy(cfg)
     rig = Rig(strategy, monkeypatch, with_dataset=True)
     attempts = []
@@ -214,7 +239,9 @@ def test_an_episode_can_be_run_again_and_the_run_can_be_stopped(tmp_path, monkey
 
 
 def test_a_reset_that_fails_is_recorded_and_three_in_a_row_stop_the_run(tmp_path, monkeypatch):
-    cfg = parse("--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=5")
+    cfg = parse(
+        "--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=5"
+    )
     strategy = create_strategy(cfg)
     rig = Rig(strategy, monkeypatch)
     strategy.setup(rig.ctx)

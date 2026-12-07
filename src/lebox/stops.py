@@ -19,8 +19,8 @@ Three things keep the printed parts safe and the result trustworthy:
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Callable, Iterable
 
 from .bus import MAX_OFFSET, ServoBus
 from .calibration import Calibration, CalibrationError, ModuleCalibration
@@ -58,7 +58,9 @@ class StopSettings:
         if not self.torques or list(self.torques) != sorted(set(self.torques)) or self.torques[0] <= 0:
             raise StopsError("torques must be a rising list of torque limits above 0, per mille")
         if self.torques[-1] > self.max_cap:
-            raise StopsError(f"the highest torque to try ({self.torques[-1]}) is above the allowed cap ({self.max_cap})")
+            raise StopsError(
+                f"the highest torque to try ({self.torques[-1]}) is above the allowed cap ({self.max_cap})"
+            )
 
     def motion(self, torque: int) -> MotionSettings:
         return MotionSettings(
@@ -118,7 +120,9 @@ def recentre(bus: ServoBus, servo_id: int, clock: Clock, settle_s: float = 0.05)
     return offset
 
 
-def _seek(bus: ServoBus, servo_id: int, target: int, motion: MotionSettings, clock: Clock, settle_s: float) -> tuple[int, bool]:
+def _seek(
+    bus: ServoBus, servo_id: int, target: int, motion: MotionSettings, clock: Clock, settle_s: float
+) -> tuple[int, bool]:
     """Creep towards ``target``. Returns the resting position and whether the servo stalled on the way."""
     try:
         return drive(bus, servo_id, target, motion, clock), False
@@ -136,7 +140,9 @@ def _too_long(spec: ModuleSpec, travel: int, settings: StopSettings) -> StopsErr
     )
 
 
-def _attempt(bus, spec: ModuleSpec, torque: int, settings: StopSettings, clock: Clock) -> tuple[Attempt, StopResult | None]:
+def _attempt(
+    bus, spec: ModuleSpec, torque: int, settings: StopSettings, clock: Clock
+) -> tuple[Attempt, StopResult | None]:
     servo_id = spec.servo_id
     design = spec.expected_travel_ticks
     motion = settings.motion(torque)
@@ -179,7 +185,11 @@ def _attempt(bus, spec: ModuleSpec, torque: int, settings: StopSettings, clock: 
     travel = up - down
     if not (stalled_down and stalled_up):
         # Either a tight spot was taken for a stop before, so the middle was misjudged, or a stop is missing.
-        missing = "either end" if not (stalled_down or stalled_up) else ("the low-reading end" if not stalled_down else "the high-reading end")
+        missing = (
+            "either end"
+            if not (stalled_down or stalled_up)
+            else ("the low-reading end" if not stalled_down else "the high-reading end")
+        )
         return Attempt(torque, travel, f"no stop at {missing}"), None
     deviation = (travel - design) / design
     if deviation < -settings.travel_tolerance:
@@ -230,7 +240,9 @@ def find_stops(
             raise StopsError(f"{spec.name}: {exc}") from exc
         attempts.append(attempt)
         if result is None:
-            travelled = "" if attempt.travel is None else f" after {attempt.travel} of {spec.expected_travel_ticks:.0f} counts"
+            travelled = (
+                "" if attempt.travel is None else f" after {attempt.travel} of {spec.expected_travel_ticks:.0f} counts"
+            )
             report(f"{torque / 10:g} %: {attempt.note}{travelled}")
             continue
         report(
@@ -249,6 +261,7 @@ def find_stops(
         "module by hand through its whole travel: if it is tight or blocked, free it; if a stop is missing or "
         "broken, fix it. Only then consider a higher --max-torque."
     )
+
 
 def calibrate_board(
     bus: ServoBus,

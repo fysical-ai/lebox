@@ -1,7 +1,7 @@
 # The LeBox standard test, version 1.0.
 #
 # Frozen: changing a task, a seed or the episode count makes a new version.
-# Tasks are written in step codes (see docs/tasks.md). A task with no start
+# Tasks are written in step codes (see docs/guides/tasks.md). A task with no start
 # state before '>' starts each tile it uses at one of its other standard
 # states, picked from the episode's seed.
 

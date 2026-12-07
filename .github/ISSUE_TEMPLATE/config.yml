@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: The LeBox paper (arXiv 2612.02474)
+    url: https://arxiv.org/abs/2612.02474
+    about: The design, the build and the first results

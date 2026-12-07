@@ -1,5 +1,9 @@
 # LeBox
 
+[![CI](https://github.com/fysical-ai/lebox/actions/workflows/ci.yml/badge.svg)](https://github.com/fysical-ai/lebox/actions/workflows/ci.yml)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.02474-b31b1b.svg)](https://arxiv.org/abs/2612.02474)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 An open-source, self-resetting, self-scoring test bench for robot manipulation policies.
 
 <p align="center">
@@ -80,14 +84,24 @@ The whole loop has run on real hardware: the box calibrates itself, sets up and 
 - Policy: an ACT policy trained on those 25 demonstrations pushed the plunger in 5 times out of 5, each attempt set up and scored by the box. Five attempts only say that the true rate is probably above about 57 %.
 - The servo's stored torque cap is not a hard ceiling: a higher limit written later is accepted. Protection of the printed parts rests on this software's own checks.
 
-The design is in [docs/software-spec.md](docs/software-spec.md).
+The first box's results are in [docs/results](docs/results/2026-11-29-first-box.md); the software design record is [docs/design/software-spec.md](docs/design/software-spec.md). All documentation: [docs/](docs/README.md).
+
+## Install
+
+Python 3.10 or newer; the only dependencies are PyYAML and pyserial.
+
+```bash
+pip install lebox                     # the box on its own
+pip install lebox lerobot_strategy_lebox   # with LeRobot 0.7 (Python 3.12+)
+```
+
+Until the first release is on PyPI, install from GitHub: `pip install "lebox @ git+https://github.com/fysical-ai/lebox"`. To set up a computer with a box, an arm and cameras, follow [docs/guides/deployment.md](docs/guides/deployment.md).
 
 ## Try it
 
-Python 3.10 or newer. Dependencies: PyYAML and pyserial.
+No hardware needed: every command that touches a board also runs on a simulated one.
 
 ```bash
-pip install -e ".[dev]"
 lebox monitor --sim
 ```
 
@@ -120,8 +134,6 @@ slider_to_3: success
   disturbed      -
 ```
 
-Run the tests with `pytest`.
-
 ## Scales
 
 Each module reads in the units printed on its tile.
@@ -137,7 +149,7 @@ The scale is linear between the two hard stops. The software commands and scores
 
 ## Tasks and scoring
 
-A task says what the robot is asked to do and what counts as done. [docs/tasks.md](docs/tasks.md) is the full reference. A one-step task is a short YAML file:
+A task says what the robot is asked to do and what counts as done. [docs/guides/tasks.md](docs/guides/tasks.md) is the full reference. A one-step task is a short YAML file:
 
 ```yaml
 name: slider_to_3
@@ -186,7 +198,7 @@ lebox codes                                             # the 16 standard steps 
 lebox task run --sim "A1 B100 C4 D1 > C0 A2 D4 AS B0"   # start state > steps
 ```
 
-LeBox-42 is the standard test for comparing policies: 42 numbered tasks in three levels (one action, two or three, five or more) and a control. Every task has a defined start for all four tiles, and each starts where the one before it ends, so the test runs as one tour that the box can also restart from any point. It is a draft; [docs/tasks.md](docs/tasks.md#the-standard-test-lebox-42) has the full table and the rules for training data.
+LeBox-42 is the standard test for comparing policies: 42 numbered tasks in three levels (one action, two or three, five or more) and a control. Every task has a defined start for all four tiles, and each starts where the one before it ends, so the test runs as one tour that the box can also restart from any point. It is a draft; [docs/guides/tasks.md](docs/guides/tasks.md#the-standard-test-lebox-42) has the full table and the rules for training data.
 
 ```bash
 lebox suite list
@@ -226,7 +238,7 @@ slider_to_3: side_effect
 The package `lerobot_strategy_lebox` in this repository connects LeBox to LeRobot 0.7. A policy's only inputs stay the robot's own cameras and joints; the box resets and scores from outside.
 
 ```bash
-pip install -e . -e ./lerobot_strategy_lebox     # in LeRobot's environment (Python 3.12+)
+pip install lebox lerobot_strategy_lebox     # in LeRobot's environment (Python 3.12+)
 
 # record demonstrations: the box sets up each one and stops the recording when the task is done
 lebox-record --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower \
@@ -239,11 +251,11 @@ lerobot-rollout --strategy.type=lebox --strategy.port=/dev/ttyACM1 --strategy.ou
 lebox suite report runs/my_policy
 ```
 
-[docs/lerobot.md](docs/lerobot.md) is the guide. Both have run with a real arm and box: recording on 30 November 2026, and a trained policy on 1 December.
+[docs/guides/lerobot.md](docs/guides/lerobot.md) is the guide. Both have run with a real arm and box: recording on 30 November 2026, and a trained policy on 1 December.
 
 ## On real servos
 
-[docs/box-day.md](docs/box-day.md) is the first-run plan for an assembled box, with the results of the first run. [docs/bench-day.md](docs/bench-day.md) is the plan for loose servos before assembly; it starts with read-only checks.
+[docs/hardware/commissioning.md](docs/hardware/commissioning.md) is the procedure for bringing up an assembled box. [docs/hardware/bench-test.md](docs/hardware/bench-test.md) is the one for loose servos before assembly; it starts with read-only checks. With `LEBOX_PORT` set (see [deployment](docs/guides/deployment.md)), `--port` can be left out.
 
 ```bash
 lebox ports                                  # find the servo adapter
@@ -263,15 +275,29 @@ Every move follows the same safety rules: it refuses to start unless the servo h
 ```python
 from lebox import Board, Calibration, SimBus
 
-calibration = Calibration.from_design()      # design values, for simulation only
+calibration = Calibration.from_design()  # design values, for simulation only
 bus = SimBus.for_board(calibration, start={"slider": 2.0})
 board = Board(bus, calibration)
 
-board.passive()                              # torque off: modules can be moved
+board.passive()  # torque off: modules can be moved
 values = {name: round(value, 2) for name, value in board.values().items()}
-print(values)                                # {'switch': 0.0, 'dial': 50.0, 'plunger': 2.0, 'slider': 2.0}
-print(board.read()["slider"].label)          # 2
+print(values)  # {'switch': 0.0, 'dial': 50.0, 'plunger': 2.0, 'slider': 2.0}
+print(board.read()["slider"].label)  # 2
 ```
+
+## Development
+
+```bash
+git clone https://github.com/fysical-ai/lebox && cd lebox
+make install        # editable install with the dev tools
+make check          # ruff and the tests
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the layout and the rules for changes, [CHANGELOG.md](CHANGELOG.md) what changed, and [RELEASING.md](RELEASING.md) how a release is made.
+
+## Citing
+
+If you use LeBox, please cite [the paper](https://arxiv.org/abs/2612.02474); [CITATION.cff](CITATION.cff) has the details, and GitHub's "Cite this repository" button gives BibTeX.
 
 ## Licence
 

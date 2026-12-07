@@ -14,10 +14,11 @@ import json
 import math
 import random
 from collections import Counter
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any
 
 import yaml
 
@@ -137,7 +138,9 @@ def episode_seed(suite_seed: int, code: str, episode: int) -> int:
     return int.from_bytes(digest[:8], "big")
 
 
-def episode_order(suite: Suite, episodes: int | None = None, levels: Iterable[str] | None = None) -> list[tuple[SuiteTask, int]]:
+def episode_order(
+    suite: Suite, episodes: int | None = None, levels: Iterable[str] | None = None
+) -> list[tuple[SuiteTask, int]]:
     """Every (task, episode number) of a run, in the order the suite asks for."""
     wanted = set(levels) if levels else None
     count = episodes or suite.episodes
@@ -190,12 +193,23 @@ def run_suite(
                 varied_wording=varied_wording,
                 hz=hz,
                 scorer=scorer,
-                on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,
+                on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,  # noqa: B023
             )
             record = make_record(
-                suite.name, suite.version, item.level, item.group, item.code, item.task, number, seed,
-                varied_wording, episode.instruction, episode.start, episode.result,
-                id=item.id, pose=item.pose,
+                suite.name,
+                suite.version,
+                item.level,
+                item.group,
+                item.code,
+                item.task,
+                number,
+                seed,
+                varied_wording,
+                episode.instruction,
+                episode.start,
+                episode.result,
+                id=item.id,
+                pose=item.pose,
             )
             if save_traces:
                 trace = out / "traces" / trace_name(item.level, item.group, item.code, number)
@@ -212,9 +226,20 @@ def run_suite(
 
 
 def make_record(
-    suite: str, version: str, level: str, group: str, code: str, task, number: int, seed: int,
-    varied_wording: bool, instruction: str, start: Mapping[str, float], result,
-    id: int | None = None, pose: tuple[float, float, float] | None = None,
+    suite: str,
+    version: str,
+    level: str,
+    group: str,
+    code: str,
+    task,
+    number: int,
+    seed: int,
+    varied_wording: bool,
+    instruction: str,
+    start: Mapping[str, float],
+    result,
+    id: int | None = None,
+    pose: tuple[float, float, float] | None = None,
 ) -> dict:
     """One line of ``results.jsonl``: what was asked, how it was worded, where it started and how it went.
 

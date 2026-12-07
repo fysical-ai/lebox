@@ -8,7 +8,7 @@ import pytest
 from lebox import Board, Calibration, SimBus, SimClock, load_suite, run_suite, summarise
 from lebox.cli import main
 from lebox.modules import DEFAULT_MODULES
-from lebox.suite import longest_run, SuiteError, episode_seed, load_results, wilson_interval
+from lebox.suite import SuiteError, episode_seed, load_results, longest_run, wilson_interval
 
 
 def run(*argv):
@@ -86,12 +86,25 @@ def test_a_run_is_repeatable_and_a_perfect_hand_passes_everything(tmp_path):
 
 def test_plain_and_varied_wording(tmp_path):
     suite = load_suite("v1")
-    plain = run_suite(suite, sim_board, tmp_path / "p", episodes=4, levels=["single"], sim_play="solve", save_traces=False)
-    varied = run_suite(suite, sim_board, tmp_path / "v", episodes=4, levels=["single"], sim_play="solve", varied_wording=True, save_traces=False)
+    plain = run_suite(
+        suite, sim_board, tmp_path / "p", episodes=4, levels=["single"], sim_play="solve", save_traces=False
+    )
+    varied = run_suite(
+        suite,
+        sim_board,
+        tmp_path / "v",
+        episodes=4,
+        levels=["single"],
+        sim_play="solve",
+        varied_wording=True,
+        save_traces=False,
+    )
     b0 = lambda records: {r["instruction"] for r in records if r["code"] == "B25 > B0"}
     assert b0(plain) == {"Set the blue valve to CLOSED"}
     assert len(b0(varied)) > 1 and b0(varied) <= {
-        "Set the blue valve to CLOSED", "Close the blue valve", "Turn the blue valve all the way closed"
+        "Set the blue valve to CLOSED",
+        "Close the blue valve",
+        "Turn the blue valve all the way closed",
     }
     assert not (tmp_path / "p" / "traces").exists()
     # The wording changes; the task, the start state and the outcome do not.
@@ -107,12 +120,21 @@ def test_an_idle_robot_fails_everything_except_the_restraint_task(tmp_path):
 
 
 def test_summary_counts_and_intervals(tmp_path):
-    records = run_suite(load_suite("v1"), sim_board, tmp_path, episodes=3, sim_play="solve", sim_skill=0.8, save_traces=False)
+    records = run_suite(
+        load_suite("v1"), sim_board, tmp_path, episodes=3, sim_play="solve", sim_skill=0.8, save_traces=False
+    )
     rows = summarise(records)
     assert [(row.level, row.group) for row in rows] == [
-        ("single", "stops"), ("single", "marks"), ("single", "turns"), ("single", "all"),
-        ("short", "pairs"), ("short", "triples"), ("short", "all"),
-        ("long", "revisit"), ("long", "timed"), ("long", "all"),
+        ("single", "stops"),
+        ("single", "marks"),
+        ("single", "turns"),
+        ("single", "all"),
+        ("short", "pairs"),
+        ("short", "triples"),
+        ("short", "all"),
+        ("long", "revisit"),
+        ("long", "timed"),
+        ("long", "all"),
         ("control", "all"),
     ]
     single = rows[3]
@@ -160,7 +182,11 @@ def test_suite_commands(tmp_path, capsys):
 
 def test_codes_and_build_commands(tmp_path):
     code, text = run("codes")
-    assert code == 0 and text.splitlines()[4] == "B0    Set the blue valve to CLOSED      Close the blue valve; Turn the blue valve all the way closed"
+    assert (
+        code == 0
+        and text.splitlines()[4]
+        == "B0    Set the blue valve to CLOSED      Close the blue valve; Turn the blue valve all the way closed"
+    )
     code, text = run("task", "show", "B50 W30 D5")
     assert code == 0 and text.splitlines()[:2] == ["b50_w30_d5", "  code         B50 W30 D5"]
     output = tmp_path / "t.yaml"
@@ -173,7 +199,9 @@ def test_codes_and_build_commands(tmp_path):
 
 def test_a_broken_suite_file_is_reported(tmp_path):
     path = tmp_path / "suite.yaml"
-    path.write_text("name: x\nversion: '1'\nepisodes: 1\nseed: 1\nlevels:\n  - id: a\n    groups:\n      - id: g\n        tasks: ['Z9']\n")
+    path.write_text(
+        "name: x\nversion: '1'\nepisodes: 1\nseed: 1\nlevels:\n  - id: a\n    groups:\n      - id: g\n        tasks: ['Z9']\n"
+    )
     with pytest.raises(SuiteError, match="task 'Z9' in a/g: 'Z9': there is no tile Z"):
         load_suite(path)
     path.write_text("name: x\n")
@@ -184,6 +212,7 @@ def test_a_broken_suite_file_is_reported(tmp_path):
 
 
 # LeBox-42, the default suite.
+
 
 def _walk(suite):
     """Each task's start and end as {tile letter: value}, following its steps."""
@@ -225,7 +254,12 @@ def test_lebox_42_is_what_was_agreed():
     for (_, _, end, _), (item, start, _, _) in zip(walked, walked[1:] + walked[:1]):
         assert start == end, item.code
     goals = {tile: {after for _, _, _, moves in walked[:20] for t, _, after in moves if t == tile} for tile in "ABCD"}
-    assert goals == {"A": {0.0, 1.0, 2.0}, "B": {0.0, 25.0, 50.0, 75.0, 100.0}, "C": {0.0, 4.0}, "D": {1.0, 2.0, 3.0, 4.0, 5.0}}
+    assert goals == {
+        "A": {0.0, 1.0, 2.0},
+        "B": {0.0, 25.0, 50.0, 75.0, 100.0},
+        "C": {0.0, 4.0},
+        "D": {1.0, 2.0, 3.0, 4.0, 5.0},
+    }
 
 
 def test_lebox_42_poses_are_inside_the_stage_travel():
