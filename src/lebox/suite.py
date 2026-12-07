@@ -193,7 +193,7 @@ def run_suite(
                 varied_wording=varied_wording,
                 hz=hz,
                 scorer=scorer,
-                on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,
+                on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,  # noqa: B023
             )
             record = make_record(
                 suite.name,

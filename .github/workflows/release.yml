@@ -1,0 +1,71 @@
+# Publishes lebox and lerobot_strategy_lebox to PyPI and makes a GitHub release
+# when a version tag (v0.1.0, v0.2.0, ...) is pushed. See RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: The tag matches both package versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          core=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          plugin=$(grep -m1 '^version' lerobot_strategy_lebox/pyproject.toml | cut -d'"' -f2)
+          echo "tag $tag, lebox $core, lerobot_strategy_lebox $plugin"
+          test "$tag" = "$core" && test "$tag" = "$plugin"
+      - run: uv build --out-dir dist .
+      - run: uv build --out-dir dist lerobot_strategy_lebox
+      - run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/lebox/
+    permissions:
+      id-token: write # trusted publishing: no API token is stored in the repository
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+
+  github-release:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || echo "See CHANGELOG.md." > notes.md
+      - uses: softprops/action-gh-release@v3
+        with:
+          body_path: notes.md
+          files: dist/*

@@ -1,29 +1,45 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 # LeRobot imports every installed distribution whose name starts with
 # "lerobot_strategy_", which is what makes --strategy.type=lebox available.
 name = "lerobot_strategy_lebox"
-version = "0.0.1"
+# Released together with lebox: keep the two versions equal.
+version = "0.1.0"
 description = "LeBox for LeRobot: a rollout strategy that resets and scores with the box, and a record command"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+authors = [{ name = "Simon Cowling", email = "simon@fysical.ai" }]
 requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
-    "lebox",
+    "lebox>=0.1.0,<0.2",
     "lerobot[dataset]>=0.7.0,<0.8",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest>=7"]
 
 [project.scripts]
 lebox-record = "lerobot_strategy_lebox.record:main"
+
+[project.urls]
+Homepage = "https://github.com/fysical-ai/lebox"
+Documentation = "https://github.com/fysical-ai/lebox/blob/main/docs/guides/lerobot.md"
+Issues = "https://github.com/fysical-ai/lebox/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
