@@ -1,5 +1,6 @@
 """BoxSession: LeBox episodes inside a control loop that belongs to someone else."""
 
+import contextlib
 import json
 import time
 
@@ -10,6 +11,24 @@ from lebox.bus import BusError
 from lebox.session import BoxOptions, BoxSession, SessionError, plan_moves, plan_suite, plan_task
 from lebox.suite import load_results
 from lebox.task import find_task
+
+
+@pytest.fixture(autouse=True)
+def close_sessions(monkeypatch):
+    """Close every session a test opened, so no results file is left open."""
+    opened = []
+    original = BoxOptions.open
+
+    def tracking(self, *args, **kwargs):
+        session = original(self, *args, **kwargs)
+        opened.append(session)
+        return session
+
+    monkeypatch.setattr(BoxOptions, "open", tracking)
+    yield
+    for session in opened:
+        with contextlib.suppress(Exception):
+            session.close()
 
 
 def open_sim(tmp_path, **options):
