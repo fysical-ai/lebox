@@ -1,12 +1,12 @@
-# Box day: first run on the assembled box
+# Commissioning an assembled box
 
-The goal: the assembled box calibrated against its own hard stops, then one task and a quick pass of the standard test with a hand playing the robot.
+The procedure for bringing up a newly built LeBox: calibrate it against its own hard stops, check the scales and the reset repeatability, then run one task and a quick pass of the standard test with a hand playing the robot. Run it again after any rebuild, and after anything re-zeroes a servo.
 
-This follows [bench-day.md](bench-day.md). Nothing here has been run on hardware yet; the calibration routine has only run on the simulator. The steps go from harmless to less harmless.
+The steps go from harmless to less harmless. The first box went through this procedure on 29 November 2026; see [the results](../results/2026-11-29-first-box.md). If the servos are still loose, do the [bench test](bench-test.md) first; it is optional for a box that is already assembled, except for setting the servo ids, which must happen before assembly.
 
 ## Before you start
 
-- Bench-day steps 1 to 4 are done on the loose servos: every servo has its id (1 switch, 2 valve, 3 plunger, 4 slider) and a stored torque cap of 30 %. A servo's id can only be set while it is alone on the bus, so this comes before assembly.
+- [Bench test](bench-test.md) steps 1 to 3 are done on the loose servos: every servo has its id (1 switch, 2 valve, 3 plunger, 4 slider) and a stored torque cap of 30 %. A servo's id can only be set while it is alone on the bus, so this comes before assembly.
 - The box is assembled and all four servos are on the bus.
 - 5 V supply plugged into the adapter as well as USB. USB alone does not power the servos.
 - The arm is parked clear of the box, or not there at all.
@@ -32,7 +32,7 @@ Pass: all four move freely end to end.
 ## Step 2. Read only
 
 ```bash
-export PORT=/dev/ttyACM0     # from: lebox ports
+export PORT=/dev/ttyACM0     # from: lebox ports (or /dev/lebox-box with the udev rules from deployment.md)
 lebox ping --port $PORT
 ```
 
@@ -122,20 +122,6 @@ Twenty episodes, one action each. Pass: the report matches what you did.
 | `the calibration no longer fits the servos` | Another tool re-zeroed a servo (LeRobot's own calibration does this). Run `lebox calibrate` again. |
 | A module does not move at any torque up to 20 % | Power off and check by hand. Only if it moves freely by hand, try `--max-torque 250`. |
 
-## Results
+## Record
 
-First run, 29 November 2026, on the first built box (Ubuntu host, 5 V supply).
-
-| Step | Result | Notes |
-|---|---|---|
-| 1 by hand | all four modules move freely end to end | the plunger rod was printed without ring numbers |
-| 2 ping | four servos, ids 1 to 4 | `setup-motors` set the ids and a 30 % cap |
-| 3 calibrate slider | worked first time | |
-| 4 calibrate: travel per module | switch 957, valve 3128, plunger 394, slider 734 counts | design 956, 3118, 378, 735; the plunger is 4 % long, cause unknown |
-| 4 calibrate: torque per module | switch 12.5 %, valve 7.5 %, plunger 10 %, slider 10 % | the lowest limit that covered the design travel |
-| 5 scales | checked by hand in the monitor, looked right | not checked against a ruler or caliper |
-| 6 selftest: worst error per module | switch 0.6 deg, valve 0.1 %, plunger 0.08 of a ring (about 0.4 mm), slider 0.02 of a mark (about 0.2 mm) | 20 random targets each; every reset under 2 s |
-| 7 task by hand | `C4 > C0`: `success` | the box pulled the plunger out, a hand pushed it in |
-| 8 quick pass | not run | |
-
-Also found: with a stored torque cap of 300, a working limit of 800 was accepted, so the stored cap is not a hard ceiling.
+Keep the calibration table, the `selftest` JSON and the outcomes of steps 7 and 8 with the box. Results of the first box are in [results/2026-11-29-first-box.md](../results/2026-11-29-first-box.md).

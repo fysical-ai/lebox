@@ -17,9 +17,9 @@ Register addresses follow the Feetech STS memory table. Addresses below 40
 live in the servo's permanent memory and only take a write while the lock
 register is 0.
 
-This driver has been tested against an emulated servo only. Follow
-``docs/bench-day.md`` for the first run on real hardware: read-only checks
-come first.
+The driver runs on the real box (STS3215 servos on a CH343 bus adapter) and is
+unit-tested against an emulated servo. For new servos, follow
+``docs/hardware/bench-test.md``: read-only checks come first.
 """
 
 from __future__ import annotations
