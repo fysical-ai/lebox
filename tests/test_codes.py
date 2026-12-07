@@ -58,7 +58,7 @@ def test_the_users_example_on_one_line():
     )
     assert task.sample_start(random.Random(0)) == {"switch": -40.0, "dial": 100.0, "plunger": 3.9, "slider": 1.0}
     assert task.instruction == (
-        "Push the red plunger all the way in, then set the black switch to II, then set the white slider to 4, "
+        "Push the red plunger all the way in, then set the black switch to position II, then set the white slider to 4, "
         "then put the black switch back where it started, then set the blue valve to CLOSED."
     )
     assert codes_for(task) == "C0 A2 D4 AS B0"
@@ -88,7 +88,7 @@ def test_a_tile_without_a_start_begins_at_one_of_its_other_standard_states():
 def test_in_between_values_are_legal_but_have_no_library_wording():
     task = task_from_codes("B37 D2.5")
     assert task.signature == "dial=37±3 within 20s | slider=2.5±0.15 within 20s"
-    assert task.instruction == "Set the blue valve to 37%, then set the white slider to 2.5."
+    assert task.instruction == "Set the blue valve to 37, then set the white slider to 2.5."
     assert task.steps[0].say == () and task.name == "b37_d2p5"
     assert codes_for(task) == "B37 D2.5"
 

@@ -31,7 +31,7 @@ from .calibration import Calibration, CalibrationError, default_path
 from .modules import DEFAULT_MODULES, ModuleSpec
 from .motion import Clock, MotionSettings, SimClock
 from .scorer import Result, Scorer, score
-from .suite import Suite, SuiteError, episode_seed, load_results, load_suite, make_record, trace_name
+from .suite import Suite, SuiteError, episode_order, episode_seed, load_results, load_suite, make_record, trace_name
 from .task import Task, find_task
 from .trace import Sample, save_trace
 
@@ -54,15 +54,16 @@ class Planned:
     group: str = ""
     suite: str = ""
     version: str = ""
+    id: int | None = None
+    pose: tuple[float, float, float] | None = None
 
 
 def plan_suite(suite: Suite, episodes: int | None = None, levels: Iterable[str] | None = None) -> list[Planned]:
-    """Every episode of a suite, in its order: each task ``episodes`` times."""
+    """Every episode of a suite, in its order: each task in turn, or in rounds if the suite says so."""
     wanted = set(levels) if levels else None
     unknown = (wanted or set()) - set(suite.levels)
     if unknown:
         raise SessionError(f"no level {', '.join(sorted(unknown))} in {suite.name}; it has {', '.join(suite.levels)}")
-    count = episodes or suite.episodes
     return [
         Planned(
             item.task,
@@ -73,10 +74,10 @@ def plan_suite(suite: Suite, episodes: int | None = None, levels: Iterable[str] 
             item.group,
             suite.name,
             suite.version,
+            item.id,
+            item.pose,
         )
-        for item in suite.tasks
-        if wanted is None or item.level in wanted
-        for number in range(count)
+        for item, number in episode_order(suite, episodes, levels)
     ]
 
 
@@ -401,6 +402,8 @@ class BoxSession:
             self.instruction,
             self.start,
             result,
+            id=planned.id,
+            pose=planned.pose,
         )
         if self._save_traces:
             trace = self.out / "traces" / trace_name(planned.level, planned.group, planned.code, planned.number)

@@ -1,9 +1,10 @@
 """The standard test: a fixed set of tasks, run many times, reported by level.
 
 A suite is a file of tasks written in step codes and grouped into levels.
-The one that ships with LeBox is the LeBox Standard Test. It is frozen:
-tasks, start states and wordings all follow from the file and its seed, so
-two runs of the same version are the same test.
+Two ship with LeBox. LeBox-42 (``v2``, the default) gives every task a
+number, a start state for all four tiles and a board pose, and is run in
+rounds: tasks 1 to 42 in order, then again. The LeBox Standard Test v1.0
+(``v1``) draws its start states from a seed and repeats each task in turn.
 """
 
 from __future__ import annotations
@@ -41,6 +42,10 @@ class SuiteTask:
     code: str
     """The task as written in the suite file, in step codes."""
     task: Task
+    id: int | None = None
+    """The task's number in the suite, where the suite numbers its tasks."""
+    pose: tuple[float, float, float] | None = None
+    """The board pose the task is defined at: X and Y in mm, R in degrees. Needs the XY-R stage."""
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,8 @@ class Suite:
     tasks: tuple[SuiteTask, ...]
     titles: Mapping[str, str]
     """Titles of the levels (``single``) and groups (``single/stops``)."""
+    order: str = "tasks"
+    """``tasks``: each task all its episodes in turn. ``rounds``: every task once, then again."""
 
     @property
     def levels(self) -> tuple[str, ...]:
@@ -61,10 +68,15 @@ class Suite:
         return tuple(dict.fromkeys(item.group for item in self.tasks if item.level == level))
 
 
+BUILTIN_SUITES = {"v1": "standard_test_v1.yaml", "v2": "lebox42.yaml", "lebox42": "lebox42.yaml"}
+DEFAULT_SUITE = "v2"
+
+
 def load_suite(path: Path | str | None = None) -> Suite:
-    """A suite from a file; with no path, the LeBox Standard Test that ships with LeBox."""
-    if path is None:
-        text = resources.files("lebox.library").joinpath("standard_test_v1.yaml").read_text(encoding="utf-8")
+    """A suite from a file, or a built-in one by name (``v1``, ``v2``); with no path, LeBox-42."""
+    if path is None or str(path) in BUILTIN_SUITES:
+        name = BUILTIN_SUITES[DEFAULT_SUITE if path is None else str(path)]
+        text = resources.files("lebox.library").joinpath(name).read_text(encoding="utf-8")
         where = "the built-in standard test"
     else:
         try:
@@ -80,14 +92,31 @@ def load_suite(path: Path | str | None = None) -> Suite:
             titles[level["id"]] = level.get("title", level["id"])
             for group in level["groups"]:
                 titles[f"{level['id']}/{group['id']}"] = group.get("title", group["id"])
-                for code in group["tasks"]:
+                for entry in group["tasks"]:
+                    number, pose = None, None
+                    code = entry
+                    if isinstance(entry, Mapping):
+                        code = entry["task"]
+                        number = int(entry["id"]) if "id" in entry else None
+                        if "pose" in entry:
+                            pose = tuple(float(value) for value in entry["pose"])
+                            if len(pose) != 3:
+                                raise SuiteError(f"{where}: task '{code}': pose is [X, Y, R]")
                     try:
                         task = task_from_codes(str(code))
                     except TaskError as exc:
                         raise SuiteError(f"{where}: task '{code}' in {level['id']}/{group['id']}: {exc}") from None
-                    tasks.append(SuiteTask(level["id"], group["id"], str(code), task))
+                    tasks.append(SuiteTask(level["id"], group["id"], str(code), task, number, pose))
         if not tasks:
             raise SuiteError(f"{where}: the suite has no tasks")
+        numbers = [item.id for item in tasks]
+        if any(number is not None for number in numbers):
+            if None in numbers or len(set(numbers)) != len(numbers):
+                raise SuiteError(f"{where}: give every task its own id, or none")
+            tasks.sort(key=lambda item: item.id)
+        order = str(data.get("order", "tasks"))
+        if order not in ("tasks", "rounds"):
+            raise SuiteError(f"{where}: order is 'tasks' or 'rounds', not '{order}'")
         return Suite(
             name=str(data["name"]),
             version=str(data["version"]),
@@ -95,6 +124,7 @@ def load_suite(path: Path | str | None = None) -> Suite:
             seed=int(data["seed"]),
             tasks=tuple(tasks),
             titles=titles,
+            order=order,
         )
     except (yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, SuiteError):
@@ -106,6 +136,18 @@ def episode_seed(suite_seed: int, code: str, episode: int) -> int:
     """The seed for one episode. It depends only on the suite seed, the task and the episode number."""
     digest = hashlib.sha256(f"{suite_seed}|{code}|{episode}".encode()).digest()
     return int.from_bytes(digest[:8], "big")
+
+
+def episode_order(
+    suite: Suite, episodes: int | None = None, levels: Iterable[str] | None = None
+) -> list[tuple[SuiteTask, int]]:
+    """Every (task, episode number) of a run, in the order the suite asks for."""
+    wanted = set(levels) if levels else None
+    count = episodes or suite.episodes
+    chosen = [item for item in suite.tasks if wanted is None or item.level in wanted]
+    if suite.order == "rounds":
+        return [(item, number) for number in range(count) for item in chosen]
+    return [(item, number) for item in chosen for number in range(count)]
 
 
 def run_suite(
@@ -130,62 +172,55 @@ def run_suite(
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    wanted = set(levels) if levels else None
-    count = episodes or suite.episodes
     board, clock = make_board()
     records: list[dict] = []
-    stopped = False
     with board, (out / "results.jsonl").open("w", encoding="utf-8") as results:
-        for item in suite.tasks:
-            if wanted is not None and item.level not in wanted:
-                continue
-            for number in range(count):
-                seed = episode_seed(suite.seed, item.code, number)
-                rng = random.Random(seed)
-                scorer = Scorer(item.task)
-                hand = None
-                episode_clock = clock
-                if sim_play is not None:
-                    hand = SimHand(board, scorer, sim_play, skill=sim_skill, rng=random.Random(seed + 1))
-                    episode_clock = SimClock(board.bus, on_tick=hand)
-                episode: Episode = run_episode(
-                    board,
-                    item.task,
-                    episode_clock,
-                    settings,
-                    rng,
-                    varied_wording=varied_wording,
-                    hz=hz,
-                    scorer=scorer,
-                    on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,
-                )
-                record = make_record(
-                    suite.name,
-                    suite.version,
-                    item.level,
-                    item.group,
-                    item.code,
-                    item.task,
-                    number,
-                    seed,
-                    varied_wording,
-                    episode.instruction,
-                    episode.start,
-                    episode.result,
-                )
-                if save_traces:
-                    trace = out / "traces" / trace_name(item.level, item.group, item.code, number)
-                    save_trace(trace, episode.samples)
-                    record["trace"] = str(trace.relative_to(out))
-                results.write(json.dumps(record) + "\n")
-                results.flush()
-                records.append(record)
-                if progress:
-                    progress(record)
-                if episode.interrupted:
-                    stopped = True
-                    break
-            if stopped:
+        for item, number in episode_order(suite, episodes, levels):
+            seed = episode_seed(suite.seed, item.code, number)
+            rng = random.Random(seed)
+            scorer = Scorer(item.task)
+            hand = None
+            episode_clock = clock
+            if sim_play is not None:
+                hand = SimHand(board, scorer, sim_play, skill=sim_skill, rng=random.Random(seed + 1))
+                episode_clock = SimClock(board.bus, on_tick=hand)
+            episode: Episode = run_episode(
+                board,
+                item.task,
+                episode_clock,
+                settings,
+                rng,
+                varied_wording=varied_wording,
+                hz=hz,
+                scorer=scorer,
+                on_ready=(lambda start, instruction: hand.start(episode_clock.now())) if hand else None,  # noqa: B023
+            )
+            record = make_record(
+                suite.name,
+                suite.version,
+                item.level,
+                item.group,
+                item.code,
+                item.task,
+                number,
+                seed,
+                varied_wording,
+                episode.instruction,
+                episode.start,
+                episode.result,
+                id=item.id,
+                pose=item.pose,
+            )
+            if save_traces:
+                trace = out / "traces" / trace_name(item.level, item.group, item.code, number)
+                save_trace(trace, episode.samples)
+                record["trace"] = str(trace.relative_to(out))
+            results.write(json.dumps(record) + "\n")
+            results.flush()
+            records.append(record)
+            if progress:
+                progress(record)
+            if episode.interrupted:
                 break
     return records
 
@@ -203,9 +238,15 @@ def make_record(
     instruction: str,
     start: Mapping[str, float],
     result,
+    id: int | None = None,
+    pose: tuple[float, float, float] | None = None,
 ) -> dict:
-    """One line of ``results.jsonl``: what was asked, how it was worded, where it started and how it went."""
-    return {
+    """One line of ``results.jsonl``: what was asked, how it was worded, where it started and how it went.
+
+    ``pose`` is the pose the suite defines for the task. It is written down, not carried out:
+    this software does not drive the XY-R stage yet.
+    """
+    record = {
         "suite": suite,
         "version": version,
         "level": level,
@@ -220,6 +261,11 @@ def make_record(
         "start": dict(start),
         "result": result.to_dict(),
     }
+    if id is not None:
+        record["id"] = id
+    if pose is not None:
+        record["pose"] = list(pose)
+    return record
 
 
 def trace_name(level: str, group: str, code: str, number: int) -> str:
@@ -247,6 +293,15 @@ def load_results(path: Path | str) -> list[dict]:
     if not records:
         raise SuiteError(f"{source} holds no results")
     return records
+
+
+def longest_run(records: Iterable[Mapping[str, Any]]) -> int:
+    """The longest run of successes in a row, in the order the episodes were run."""
+    best = run = 0
+    for record in records:
+        run = run + 1 if record["result"]["success"] else 0
+        best = max(best, run)
+    return best
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:

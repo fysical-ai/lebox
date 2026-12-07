@@ -13,7 +13,7 @@ from lerobot.rollout.configs import RolloutStrategyConfig
 from lerobot.rollout.strategies import create_strategy
 
 import lerobot_strategy_lebox.strategy as module
-from lebox.suite import load_results
+from lebox.suite import load_results, load_suite
 from lerobot_strategy_lebox import LeboxStrategy, LeboxStrategyConfig
 
 
@@ -44,7 +44,9 @@ def test_lerobot_finds_the_strategy_and_its_flags():
     )
     assert cfg.dataset_mode == "optional" and not cfg.supports_sim_robot
     assert isinstance(create_strategy(cfg), LeboxStrategy)
-    assert len(cfg.plan()) == 2 * 28
+    # Two episodes of every LeBox-42 task in the two levels asked for.
+    asked = [task for task in load_suite("lebox42").tasks if task.level in ("single", "long")]
+    assert len(cfg.plan()) == 2 * len(asked)
     # The box state is a dataset column of its own, and not an observation, so no policy is fed it.
     assert cfg.extra_dataset_features() == {
         "lebox.state": {"dtype": "float32", "shape": (4,), "names": ["switch", "dial", "plunger", "slider"]}

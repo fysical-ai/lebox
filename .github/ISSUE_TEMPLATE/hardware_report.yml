@@ -1,0 +1,24 @@
+name: Build or hardware report
+description: Report on building or running a LeBox — results, problems with prints, servos or calibration
+labels: [hardware]
+body:
+  - type: textarea
+    id: build
+    attributes:
+      label: Your build
+      description: Print service or printer, material, servos, adapter board, supply voltage, any changes from the published design
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: What you found
+      description: Results, measurements, photos, or what went wrong
+    validations:
+      required: true
+  - type: textarea
+    id: calibrate
+    attributes:
+      label: Calibration output
+      description: The table printed by `lebox calibrate`, if you ran it
+      render: text

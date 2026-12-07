@@ -1,0 +1,9 @@
+# udev rules for a LeBox rig: stable names for the three servo adapters, readable
+# without sudo. Rendered by install-udev.sh; @BOX@, @FOLLOWER@ and @LEADER@ are
+# the adapters' USB serial numbers ('lebox ports' or 'ls /dev/serial/by-id/').
+#
+# The Waveshare / Feetech bus servo adapters use a WCH CH343 USB-serial chip (1a86:55d3).
+
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="@BOX@", SYMLINK+="lebox-box", MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="@FOLLOWER@", SYMLINK+="lebox-follower", MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="@LEADER@", SYMLINK+="lebox-leader", MODE="0660", GROUP="dialout"

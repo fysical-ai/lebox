@@ -7,15 +7,18 @@ Two commands connect LeBox to [LeRobot](https://github.com/huggingface/lerobot):
 | `lebox-record` | You teleoperate; the box sets up each demonstration, reads out the instruction and stops the recording when the task is done |
 | `lerobot-rollout --strategy.type=lebox` | A trained policy plays LeBox tasks; the box resets itself and scores every episode |
 
-Both are in the package `lerobot_strategy_lebox`, in this repository, written against LeRobot 0.7.0. `lebox-record` has run with a real SO-101 arm, a camera and the box (30 Nov 2026). **The rollout strategy has not yet run with a real arm**; it is tested with stand-ins for the robot and the policy.
+Both are in the package `lerobot_strategy_lebox`, in this repository, written against LeRobot 0.7.0. `lebox-record` has run with a real SO-101 arm, a camera and the box (30 Nov 2026). The rollout strategy has run one task on the real arm and box with a trained ACT policy (1 Dec 2026, 5 of 5 episodes); the standard test has not yet been run with a policy.
 
 ## Install
 
-LeRobot needs Python 3.12 or newer. In the environment where LeRobot is installed, from the root of this repository:
+LeRobot needs Python 3.12 or newer. In the environment where LeRobot is installed:
 
 ```bash
-pip install -e . -e ./lerobot_strategy_lebox
+pip install lebox lerobot_strategy_lebox                    # a release
+pip install -e . -e ./lerobot_strategy_lebox                # or a checkout, from the repository root
 ```
+
+[deployment.md](deployment.md) sets up a whole rig, with stable port names.
 
 LeRobot finds the strategy by the package's name; nothing else has to be configured. Check with:
 
@@ -25,8 +28,8 @@ lerobot-rollout --strategy.type=lebox --help | grep strategy.port
 
 ## Before the first run
 
-- The box is calibrated: `lebox calibrate --port <box port>` (see [box-day.md](box-day.md)).
-- You know both serial ports. The arm and the box each have their own servo adapter. Find them with `lebox ports`, unplugging one at a time. Below, the arm is on `/dev/ttyACM0`, the leader arm on `/dev/ttyACM2` and the box on `/dev/ttyACM1`.
+- The box is calibrated: `lebox calibrate --port <box port>` (see [commissioning](../hardware/commissioning.md)).
+- You know both serial ports. The arm and the box each have their own servo adapter. Find them with `lebox ports`, unplugging one at a time, or install stable names with [deployment.md](deployment.md). Below, the arm is on `/dev/ttyACM0`, the leader arm on `/dev/ttyACM2` and the box on `/dev/ttyACM1`.
 - The arm starts each run in a pose that is clear of the box. The strategy takes the arm back to that pose before every reset.
 
 ## The policy never sees the box
@@ -35,7 +38,7 @@ A policy's inputs are the robot's own observations: cameras and joint positions.
 
 ## The instruction decides the task
 
-Every episode has its own instruction, for example "Set the white slider to 3" or "Push the red plunger all the way in, then set the black switch to II". The standard test runs 37 different tasks on the same four modules, so the policy has to act on the instruction: it needs to be a language-conditioned policy (SmolVLA and similar). A policy without language input, such as ACT, can only be trained for one task; test that with `--strategy.task`.
+Every episode has its own instruction, for example "Set the white slider to 3" or "Push the red plunger all the way in, then set the black switch to position II". The standard test, LeBox-42, runs 42 different tasks on the same four modules, so the policy has to act on the instruction: it needs to be a language-conditioned policy (SmolVLA and similar). A policy without language input, such as ACT, can only be trained for one task; test that with `--strategy.task`.
 
 ## The short way: `lebox-teleop`
 
@@ -122,7 +125,7 @@ lerobot-rollout --strategy.type=lebox \
     --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follower
 ```
 
-The LeBox Standard Test (leave `--strategy.task` out):
+LeBox-42, the standard test (leave `--strategy.task` out):
 
 ```bash
 lerobot-rollout --strategy.type=lebox \
@@ -138,7 +141,7 @@ Useful flags:
 | Flag | Meaning |
 |---|---|
 | `--strategy.levels=[single]` | only these levels of the test |
-| `--strategy.episodes=1` | episodes per task; one each is a quick pass (37 episodes) |
+| `--strategy.episodes=1` | episodes per task; one is a quick pass, a single round of 42 episodes |
 | `--strategy.wording=varied` | alternative wordings instead of the plain sentence |
 | `--strategy.resume_results=true` | carry on a run that stopped, skipping the episodes already in `--strategy.out` |
 | `--strategy.park=false` | do not move the arm back to its start pose before each reset |

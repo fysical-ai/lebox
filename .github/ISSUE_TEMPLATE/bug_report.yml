@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in the lebox software does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and what it printed. Paste the whole output.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Simulator (--sim)
+        - Real box
+        - Loose servos (bench)
+        - With LeRobot (lebox-record or lerobot-rollout)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `lebox --version`, Python version, LeRobot version if used, OS
+    validations:
+      required: true
+  - type: textarea
+    id: ping
+    attributes:
+      label: Bus state (real hardware only)
+      description: Output of `lebox ping --port ...`
+      render: text

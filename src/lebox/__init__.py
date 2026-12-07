@@ -1,5 +1,8 @@
 """LeBox: a self-resetting, self-scoring test bench for robot manipulation policies."""
 
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _version
+
 from .board import Board, MoveResult, Reading
 from .bus import BusError, ServoBus, ServoStatus, SimBus
 from .calibration import Calibration, CalibrationError, ModuleCalibration
@@ -25,7 +28,10 @@ from .suite import Suite, load_suite, run_suite, summarise
 from .task import Goal, Task, TaskError, builtin_names, find_task, load_builtin
 from .trace import Sample, TraceError, load_trace, save_trace
 
-__version__ = "0.0.1"
+try:
+    __version__ = _version("lebox")
+except PackageNotFoundError:  # running from a source tree that was not installed
+    __version__ = "0.0.0+unknown"
 
 __all__ = [
     "DEFAULT_MODULES",
@@ -47,6 +53,7 @@ __all__ = [
     "MotionError",
     "MotionSettings",
     "MoveResult",
+    "Planned",
     "Reading",
     "Result",
     "Rig",

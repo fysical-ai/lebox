@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use LeBox, please cite the paper."
+title: "LeBox"
+type: software
+authors:
+  - family-names: Cowling
+    given-names: Simon
+    affiliation: fysical.ai
+license: MIT
+repository-code: "https://github.com/fysical-ai/lebox"
+url: "https://github.com/fysical-ai/lebox"
+version: 0.1.0
+date-released: 2026-12-07
+keywords:
+  - robotics
+  - robot learning
+  - policy evaluation
+  - benchmark
+  - LeRobot
+  - SO-101
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Cowling
+      given-names: Simon
+      affiliation: fysical.ai
+  title: "LeBox: A Self-Resetting, Self-Scoring Task Board for Low-Cost Real-World Evaluation of Robot Manipulation Policies"
+  journal: "arXiv preprint"
+  year: 2026
+  identifiers:
+    - type: other
+      value: "arXiv:2612.02474"
+  url: "https://arxiv.org/abs/2612.02474"

@@ -1,12 +1,12 @@
-# Bench day: first run on real servos
+# Bench test: loose servos before assembly
 
-The goal for the day: the whole loop running on loose servos, with no printed parts. The box puts a task's start state in place and releases, a hand turns the horn as the robot would, and the encoders score it live.
+The goal: the whole loop running on loose servos, with no printed parts. Do this before a box is assembled; servo ids can only be set while each servo is alone on the bus (step 3), so at least that step must happen before assembly. The box puts a task's start state in place and releases, a hand turns the horn as the robot would, and the encoders score it live.
 
-Nothing in this plan has been run on hardware yet. The driver in `src/lebox/feetech.py` has been tested against an emulated servo only, so the steps go from harmless to less harmless: read only first, then permanent settings, then torque on one servo, then all four.
+The steps go from harmless to less harmless: read only first, then permanent settings, then torque on one servo, then all four. The first box was assembled before its servos were tried loose, so the motion steps of this plan (5 to 7) have not yet been run on hardware; the read-only steps and the servo setup have.
 
 If you are following this with Claude Code, work through the steps in order and stop at any step whose "pass" line is not met.
 
-## Rules for the day
+## Rules
 
 - Supply: 5 V. Not more.
 - The first time torque goes on, have one servo connected, its body taped or clamped to the desk, the horn free, and a hand on the power plug.
@@ -176,15 +176,15 @@ Pass: every outcome matches what your hand did.
 | `stalled` with nothing blocking the horn | Torque limit too low for that servo's friction: raise `--torque` a step |
 | `the horn is at ...` during calibration | Turn that horn towards mid-range (about 2048 in `lebox monitor`) and calibrate again |
 
-## Not part of this day
+## Not part of this test
 
 - Finding the real hard stops (needs the printed parts).
 - Approaching every target from the same side to cancel gear backlash.
 - Recording and policy runs with LeRobot (needs the arm).
 
-## Results
+## Record sheet
 
-Fill in as you go.
+Fill in as you go and keep it with the servos.
 
 | Item | Result |
 |---|---|

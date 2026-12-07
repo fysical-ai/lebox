@@ -1,5 +1,6 @@
 """BoxSession: LeBox episodes inside a control loop that belongs to someone else."""
 
+import contextlib
 import json
 import time
 
@@ -10,6 +11,24 @@ from lebox.bus import BusError
 from lebox.session import BoxOptions, BoxSession, SessionError, move_codes, plan_moves, plan_suite, plan_task
 from lebox.suite import load_results
 from lebox.task import find_task
+
+
+@pytest.fixture(autouse=True)
+def close_sessions(monkeypatch):
+    """Close every session a test opened, so no results file is left open."""
+    opened = []
+    original = BoxOptions.open
+
+    def tracking(self, *args, **kwargs):
+        session = original(self, *args, **kwargs)
+        opened.append(session)
+        return session
+
+    monkeypatch.setattr(BoxOptions, "open", tracking)
+    yield
+    for session in opened:
+        with contextlib.suppress(Exception):
+            session.close()
 
 
 def open_sim(tmp_path, **options):
@@ -37,7 +56,7 @@ def play(session, moves=(), seconds=30.0, dt=0.05):
 
 
 def test_plans():
-    suite = load_suite()
+    suite = load_suite("v1")
     plan = plan_suite(suite)
     assert (
         len(plan) == 370
@@ -50,6 +69,10 @@ def test_plans():
     with pytest.raises(SessionError, match="no level hard"):
         plan_suite(suite, levels=["hard"])
     assert plan_suite(suite)[3].seed == plan[3].seed  # the same test every time
+    # LeBox-42, the default, runs in rounds: tasks 1 to 42, then again.
+    rounds = plan_suite(load_suite())
+    assert len(rounds) == 420 and [planned.id for planned in rounds[:43]] == list(range(1, 43)) + [1]
+    assert rounds[0].number == 0 and rounds[42].number == 1 and rounds[0].pose == (-60.0, 40.0, -30.0)
 
     one = plan_task(find_task("C0 A2 D4 AS B0"), episodes=3, seed=5)
     assert [planned.number for planned in one] == [0, 1, 2] and len({planned.seed for planned in one}) == 3
@@ -176,7 +199,7 @@ def test_one_episode_from_reset_to_record(tmp_path):
 
 def test_a_suite_run_through_a_session_reads_like_any_other(tmp_path):
     session = open_sim(tmp_path, levels=["control", "single"], episodes=1)
-    assert session.remaining == 19
+    assert session.remaining == 21
     solved = 0
     while (planned := session.begin()) is not None:
         session.go(threaded=False)
@@ -187,7 +210,7 @@ def test_a_suite_run_through_a_session_reads_like_any_other(tmp_path):
         solved += 1
     session.close()
     rows = {(row.level, row.group): row for row in summarise(load_results(tmp_path / "run"))}
-    assert rows[("single", "all")].episodes == 18 and rows[("single", "all")].successes == 9
+    assert rows[("single", "all")].episodes == 20 and rows[("single", "all")].successes == 10
     assert rows[("control", "all")].successes == 1
 
 
@@ -343,4 +366,4 @@ def test_options_say_what_is_wrong(tmp_path, monkeypatch):
     assert len(BoxOptions(sim=True, moves="all", episodes=2).plan()) == 104
     with pytest.raises(SessionError, match="moves must be one of all, mid_to_end, end_to_end, end_to_mid"):
         BoxOptions(sim=True, moves="true").plan()
-    assert len(BoxOptions(sim=True).plan()) == 370
+    assert len(BoxOptions(sim=True).plan()) == 420 and len(BoxOptions(sim=True, suite="v1").plan()) == 370

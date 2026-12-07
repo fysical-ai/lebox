@@ -37,6 +37,8 @@ class Marking:
 
     label: str
     value: float
+    said: str = ""
+    """How the position is said in an instruction, where the printed label alone is easy to misread."""
 
 
 @dataclass(frozen=True)
@@ -92,17 +94,19 @@ class ModuleSpec:
         return " ".join(part for part in ("the", self.colour, self.noun or self.name) if part)
 
     def phrase_value(self, value: float) -> str:
-        """A scale value as it would be said: ``II``, ``CLOSED``, ``50%``, ``3``."""
+        """A scale value as it would be said: ``position II``, ``CLOSED``, ``50``, ``3``."""
         for marking in self.markings:
             # A marking on a hard stop resolves to the end of the work range; say the marking.
             clamped = min(self.work[1], max(self.work[0], marking.value))
             if math.isclose(clamped, value, abs_tol=1e-9):
+                if marking.said:
+                    return marking.said
                 if not _is_number(marking.label):
                     return marking.label
                 value = marking.value
                 break
         if self.unit == "%":
-            return f"{value:g}%"
+            return f"{value:g}"  # as printed on the tile: 50, not 50%
         if self.unit == "deg":
             return f"{value:g} degrees"
         return f"{value:g}"
@@ -226,7 +230,11 @@ SWITCH = ModuleSpec(
     unit="deg",
     stops=(-42.0, 42.0),
     work=(-40.0, 40.0),
-    markings=(Marking("I", -40.0), Marking("O", 0.0), Marking("II", 40.0)),
+    markings=(
+        Marking("I", -40.0, "position I"),
+        Marking("O", 0.0, "the middle position (O)"),
+        Marking("II", 40.0, "position II"),
+    ),
     servo_travel_deg=84.0,
     snap=5.0,
     description="Knife switch, direct drive. I at the front, O in the middle, II at the rear.",

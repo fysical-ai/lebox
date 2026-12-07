@@ -118,7 +118,8 @@ class LeboxStrategy(RolloutStrategy):
                         failed_resets += 1
                         if failed_resets >= MAX_FAILED_RESETS:
                             raise RuntimeError(
-                                f"the box could not be reset {MAX_FAILED_RESETS} times in a row; stopping. Last error: {exc}"
+                                f"the box could not be reset {MAX_FAILED_RESETS} times in a row; stopping. "
+                                f"Last error: {exc}"
                             ) from exc
                         continue
                     failed_resets = 0
