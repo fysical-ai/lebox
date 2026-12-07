@@ -6,6 +6,15 @@ A change to a frozen standard test, to scoring, or to the step codes makes new r
 
 ## [Unreleased]
 
+### Added
+- `lebox-teleop`: a recording session in one short command. The rig (arm ports and ids, cameras, box port, Hugging Face user) is written once in `~/.lebox/rig.yaml`.
+- Timed recording sessions (`--box.minutes`): the moves are cycled until the time is up, and the episode in progress is finished.
+- A per-action time setting (`--box.step_time_s`) for moves and for tasks written as step codes. The standard test's time limits cannot be changed.
+- `lebox suite report` names a run of one task or of single moves by its codes.
+
+### Changed
+- Single moves are planned round by round: every move once per round, in a shuffled order, so a session cut short has still covered the moves evenly.
+
 ## [0.1.0] - 2026-12-07
 
 The first release: everything the first box has run on, packaged for rigs.

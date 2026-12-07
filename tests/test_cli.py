@@ -289,3 +289,18 @@ def test_task_import_reports_a_bad_table(tmp_path, capsys):
     assert str(table) in error and "outside the working range" in error
     assert run("task", "import", str(tmp_path / "missing.csv"))[0] == 1
     assert "cannot read table" in capsys.readouterr().err
+
+
+def test_a_report_on_a_run_without_a_suite_is_titled_by_what_was_run(tmp_path):
+    from lebox.session import BoxOptions
+
+    session = BoxOptions(sim=True, out=str(tmp_path / "run"), moves="mid_to_end").open()
+    session._score_clock = session._clock
+    while session.begin() is not None:
+        session.go(threaded=False)
+        session.end()
+    session.close()
+    out = io.StringIO()
+    assert main(["suite", "report", str(tmp_path / "run")], out=out) == 0
+    first = out.getvalue().splitlines()[0]
+    assert first.endswith(" and 5 more: 8 episodes, plain wording") and " > " in first and not first.startswith(" v")

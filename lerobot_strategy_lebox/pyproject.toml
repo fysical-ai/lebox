@@ -31,6 +31,7 @@ dev = ["pytest>=7"]
 
 [project.scripts]
 lebox-record = "lerobot_strategy_lebox.record:main"
+lebox-teleop = "lerobot_strategy_lebox.teleop:main"
 
 [project.urls]
 Homepage = "https://github.com/fysical-ai/lebox"

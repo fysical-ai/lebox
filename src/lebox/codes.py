@@ -92,7 +92,7 @@ def _tile(letter: str, tiles: dict[str, ModuleSpec], token: str) -> ModuleSpec:
     return spec
 
 
-def _step(token: str, tiles: dict[str, ModuleSpec]) -> dict[str, Any]:
+def _step(token: str, tiles: dict[str, ModuleSpec], step_time_s: float = STEP_TIME_S) -> dict[str, Any]:
     wait = _WAIT.fullmatch(token)
     if wait and "W" not in tiles:
         seconds = _number(wait.group(1))
@@ -124,14 +124,21 @@ def _step(token: str, tiles: dict[str, ModuleSpec]) -> dict[str, Any]:
             value = _position(spec, _number(number))
             reach[spec.name] = int(value) if float(value).is_integer() else value
             say.append(list(_wordings().get(spec.code_for_value(value) or "", [])))
-    step = {"reach": reach, "within_s": _number(str(STEP_TIME_S))}
+    step = {"reach": reach, "within_s": _number(str(step_time_s))}
     if len(say) == 1 and say[0]:
         step["say"] = say[0]
     return step
 
 
-def codes_to_dict(text: str, name: str | None = None, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> dict[str, Any]:
-    """Turn a line of step codes into the task mapping that ``Task.from_dict`` reads."""
+def codes_to_dict(
+    text: str, name: str | None = None, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, step_time_s: float | None = None
+) -> dict[str, Any]:
+    """Turn a line of step codes into the task mapping that ``Task.from_dict`` reads.
+
+    ``step_time_s`` gives every action that many seconds instead of the usual ``STEP_TIME_S``.
+    """
+    if step_time_s is not None and step_time_s <= 0:
+        raise TaskError("the time per action must be above 0 seconds")
     specs = tuple(specs)
     tiles = _by_letter(specs)
     start_text, arrow, steps_text = text.replace(",", " ").rpartition(">")
@@ -154,7 +161,7 @@ def codes_to_dict(text: str, name: str | None = None, specs: Iterable[ModuleSpec
     tokens = steps_text.split()
     if not tokens:
         raise TaskError("no steps: write at least one code, such as D3")
-    steps = [_step(token, tiles) for token in tokens]
+    steps = [_step(token, tiles, STEP_TIME_S if step_time_s is None else step_time_s) for token in tokens]
 
     # A tile the steps use but the start leaves out begins at one of its other standard states.
     by_name = {spec.name: spec for spec in specs}
@@ -179,9 +186,11 @@ def codes_to_dict(text: str, name: str | None = None, specs: Iterable[ModuleSpec
     return data
 
 
-def task_from_codes(text: str, name: str | None = None, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> Task:
+def task_from_codes(
+    text: str, name: str | None = None, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, step_time_s: float | None = None
+) -> Task:
     """A task from a line of step codes, such as ``"A1 B100 C4 D1 > C0 A2 D4 AS B0"``."""
-    return Task.from_dict(codes_to_dict(text, name, specs), specs)
+    return Task.from_dict(codes_to_dict(text, name, specs, step_time_s), specs)
 
 
 def _name_for(canonical: str) -> str:
