@@ -21,9 +21,9 @@ from __future__ import annotations
 import json
 import random
 import threading
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Mapping
 
 from .board import Board
 from .bus import BusError, SimBus
@@ -66,8 +66,16 @@ def plan_suite(suite: Suite, episodes: int | None = None, levels: Iterable[str] 
         raise SessionError(f"no level {', '.join(sorted(unknown))} in {suite.name}; it has {', '.join(suite.levels)}")
     return [
         Planned(
-            item.task, item.code, number, episode_seed(suite.seed, item.code, number), item.level, item.group,
-            suite.name, suite.version, item.id, item.pose,
+            item.task,
+            item.code,
+            number,
+            episode_seed(suite.seed, item.code, number),
+            item.level,
+            item.group,
+            suite.name,
+            suite.version,
+            item.id,
+            item.pose,
         )
         for item, number in episode_order(suite, episodes, levels)
     ]
@@ -171,7 +179,9 @@ class BoxSession:
         done: set[tuple[str, int]] = set()
         if results.exists() and results.stat().st_size:
             if not resume:
-                raise SessionError(f"{results} already holds results. Choose another folder, or resume to carry on from it.")
+                raise SessionError(
+                    f"{results} already holds results. Choose another folder, or resume to carry on from it."
+                )
             try:
                 self.records = load_results(results)
             except SuiteError as exc:
@@ -283,7 +293,9 @@ class BoxSession:
                     self._failure = exc
                     with self._lock:
                         last = self._snapshot
-                        self._snapshot = Snapshot(last.t if last else 0.0, last.values if last else {}, last.step if last else 0, True)
+                        self._snapshot = Snapshot(
+                            last.t if last else 0.0, last.values if last else {}, last.step if last else 0, True
+                        )
                     return
             self._stop.wait(period)
 
@@ -348,9 +360,20 @@ class BoxSession:
 
     def _write(self, planned: Planned, result: Result, samples: tuple[Sample, ...], extra: Mapping | None) -> dict:
         record = make_record(
-            planned.suite, planned.version, planned.level, planned.group, planned.code, planned.task,
-            planned.number, planned.seed, self._varied, self.instruction, self.start, result,
-            id=planned.id, pose=planned.pose,
+            planned.suite,
+            planned.version,
+            planned.level,
+            planned.group,
+            planned.code,
+            planned.task,
+            planned.number,
+            planned.seed,
+            self._varied,
+            self.instruction,
+            self.start,
+            result,
+            id=planned.id,
+            pose=planned.pose,
         )
         if self._save_traces:
             trace = self.out / "traces" / trace_name(planned.level, planned.group, planned.code, planned.number)
@@ -374,7 +397,7 @@ class BoxSession:
             pass
         self.board.close()
 
-    def __enter__(self) -> "BoxSession":
+    def __enter__(self) -> BoxSession:
         return self
 
     def __exit__(self, *exc) -> None:
@@ -447,16 +470,26 @@ class BoxOptions:
             calibration = Calibration.load(path)
             missing = [spec.name for spec in DEFAULT_MODULES if spec.name not in calibration.modules]
             if missing or calibration.bench:
-                raise CalibrationError(f"the calibration at {path} is not for a whole assembled box. Run 'lebox calibrate --port {self.port}'.")
+                raise CalibrationError(
+                    f"the calibration at {path} is not for a whole assembled box. Run 'lebox calibrate --port {self.port}'."
+                )
             from .feetech import FeetechBus
 
             bus = FeetechBus(self.port)
             stale = calibration.stale_offsets(bus)
             if stale:
                 bus.close()
-                raise CalibrationError("the calibration no longer fits the servos: " + "; ".join(stale) + ". Run 'lebox calibrate' again.")
+                raise CalibrationError(
+                    "the calibration no longer fits the servos: " + "; ".join(stale) + ". Run 'lebox calibrate' again."
+                )
             clock, score_clock = Clock(), None
         return BoxSession(
-            Board(bus, calibration), plan, self.out, clock, settings,
-            varied_wording=self.wording == "varied", resume=self.resume_results, score_clock=score_clock,
+            Board(bus, calibration),
+            plan,
+            self.out,
+            clock,
+            settings,
+            varied_wording=self.wording == "varied",
+            resume=self.resume_results,
+            score_clock=score_clock,
         )

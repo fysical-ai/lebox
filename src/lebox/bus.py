@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Iterable, Mapping, Protocol
+from typing import Protocol
 
 from .calibration import Calibration
 from .modules import DEFAULT_MODULES, TICKS_PER_REV, ModuleSpec
@@ -138,7 +139,7 @@ class SimBus:
         specs: Iterable[ModuleSpec] = DEFAULT_MODULES,
         start: Mapping[str, float] | None = None,
         **kwargs,
-    ) -> "SimBus":
+    ) -> SimBus:
         """A simulated board whose stops sit where ``calibration`` says they are.
 
         ``start`` gives scale values per module name; modules left out start at

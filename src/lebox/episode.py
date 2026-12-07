@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Callable, Mapping
 
 from .board import Board
 from .motion import Clock, MotionSettings
@@ -126,7 +126,11 @@ class SimHand:
                 return  # the scorer has not seen its first sample yet
             spec = self.board.spec(goal.module)
             cal = self.board.calibration.modules[goal.module]
-            target = goal.target if goal.target is not None else (max(goal.low, spec.work[0]) + min(goal.high, spec.work[1])) / 2
+            target = (
+                goal.target
+                if goal.target is not None
+                else (max(goal.low, spec.work[0]) + min(goal.high, spec.work[1])) / 2
+            )
             position = bus.read_position(spec.servo_id)
             target_raw = spec.raw_from_value(target, cal.raw_lo, cal.raw_hi)
             if self._fumbles[index]:

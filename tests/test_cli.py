@@ -98,6 +98,7 @@ def test_the_installed_command_runs():
 
 def write_trace(tmp_path, moves, duration=5.0):
     from conftest import Episode
+
     from lebox import save_trace
 
     return save_trace(tmp_path / "ep.jsonl", Episode().samples(moves, duration=duration))
@@ -204,9 +205,15 @@ def test_board_lists_servo_ids_names_and_scales():
     assert code == 0
     lines = text.splitlines()
     assert lines[0].split() == ["tile", "module", "servo", "id", "called", "scale", "markings", "codes"]
-    assert lines[2] == "B    dial             2  the blue valve    0 to 100 %        CLOSED, 25, 50, 75, OPEN  B0 B25 B50 B75 B100"
+    assert (
+        lines[2]
+        == "B    dial             2  the blue valve    0 to 100 %        CLOSED, 25, 50, 75, OPEN  B0 B25 B50 B75 B100"
+    )
     assert [line.split()[:3] for line in lines[1:]] == [
-        ["A", "switch", "1"], ["B", "dial", "2"], ["C", "plunger", "3"], ["D", "slider", "4"],
+        ["A", "switch", "1"],
+        ["B", "dial", "2"],
+        ["C", "plunger", "3"],
+        ["D", "slider", "4"],
     ]
     assert lines[1].endswith("A0 A1 A2")
 
@@ -232,6 +239,7 @@ def test_task_show_lists_the_steps_of_a_longer_task():
 
 def test_score_reports_how_far_a_longer_task_got(tmp_path):
     from conftest import Episode
+
     from lebox import save_trace
 
     moves = [(0.0, 2.0, "dial", 50.0), (20.0, 22.0, "slider", 5.0)]

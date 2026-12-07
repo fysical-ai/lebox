@@ -37,9 +37,7 @@ def test_the_example_from_the_spec_loads():
 
 
 def test_defaults():
-    task = Task.from_dict(
-        {"name": "t", "instruction": "Do it", "start": {"slider": 1}, "goal": {"slider": 3}}
-    )
+    task = Task.from_dict({"name": "t", "instruction": "Do it", "start": {"slider": 1}, "goal": {"slider": 3}})
     assert (task.others, task.hold_s, task.timeout_s) == ("unchanged", 1.0, 30.0)
     # A bare goal value uses the module's own tolerance.
     assert task.goals[0].high - task.goals[0].low == pytest.approx(2 * SPECS["slider"].snap)
@@ -194,9 +192,7 @@ def test_load_names_the_file_in_errors(tmp_path):
 def test_find_task_takes_a_builtin_name_or_a_file(tmp_path):
     assert find_task("slider_to_3").name == "slider_to_3"
     path = tmp_path / "mine.yaml"
-    path.write_text(
-        "name: mine\ninstruction: Open it\nstart: {dial: 10}\ngoal: {dial: {min: 75}}\n", encoding="utf-8"
-    )
+    path.write_text("name: mine\ninstruction: Open it\nstart: {dial: 10}\ngoal: {dial: {min: 75}}\n", encoding="utf-8")
     assert find_task(str(path)).name == "mine"
     with pytest.raises(TaskError, match="neither a built-in task nor a task file"):
         find_task("does_not_exist")

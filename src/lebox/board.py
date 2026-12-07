@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Iterable, Mapping
 
 from .bus import ServoBus
 from .calibration import Calibration, CalibrationError
@@ -162,7 +162,7 @@ class Board:
     def close(self) -> None:
         self.bus.close()
 
-    def __enter__(self) -> "Board":
+    def __enter__(self) -> Board:
         return self
 
     def __exit__(self, *exc) -> None:
