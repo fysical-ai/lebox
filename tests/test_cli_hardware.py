@@ -4,8 +4,8 @@ import io
 import json
 
 import pytest
-
 from fake_serial import FakeSerial, new_memory
+
 from lebox import Calibration, load_trace
 from lebox.cli import Hooks, main
 from lebox.feetech import FeetechBus

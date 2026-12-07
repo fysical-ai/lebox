@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Mapping
 
 from .modules import DEFAULT_MODULES, TICKS_PER_REV, ModuleSpec
 
@@ -54,7 +54,7 @@ class Calibration:
     """True for a bench calibration: loose servos with no hard stops, ends set from the design travel."""
 
     @classmethod
-    def from_design(cls, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, board_id: str = "sim") -> "Calibration":
+    def from_design(cls, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, board_id: str = "sim") -> Calibration:
         """Design-value calibration with every module centred on the encoder.
 
         For the simulated board and for dry runs. Never use it to drive real servos.
@@ -72,7 +72,7 @@ class Calibration:
         positions: Mapping[str, int],
         specs: Iterable[ModuleSpec] = DEFAULT_MODULES,
         board_id: str = "bench",
-    ) -> "Calibration":
+    ) -> Calibration:
         """Calibration for loose servos on the bench, which have no hard stops.
 
         Wherever each horn sits now becomes the middle of its travel, and the
@@ -156,7 +156,7 @@ class Calibration:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Calibration":
+    def from_dict(cls, data: dict) -> Calibration:
         try:
             if data["format"] != FORMAT_VERSION:
                 raise CalibrationError(
@@ -188,7 +188,7 @@ class Calibration:
         return target
 
     @classmethod
-    def load(cls, path: Path | str) -> "Calibration":
+    def load(cls, path: Path | str) -> Calibration:
         source = Path(path)
         try:
             data = json.loads(source.read_text(encoding="utf-8"))

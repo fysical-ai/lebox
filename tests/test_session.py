@@ -39,7 +39,12 @@ def play(session, moves=(), seconds=30.0, dt=0.05):
 def test_plans():
     suite = load_suite()
     plan = plan_suite(suite)
-    assert len(plan) == 370 and plan[0].code == "A1" and plan[0].level == "single" and plan[0].suite == "LeBox Standard Test"
+    assert (
+        len(plan) == 370
+        and plan[0].code == "A1"
+        and plan[0].level == "single"
+        and plan[0].suite == "LeBox Standard Test"
+    )
     assert [planned.number for planned in plan[:10]] == list(range(10))
     assert len(plan_suite(suite, episodes=2, levels=["long"])) == 20
     with pytest.raises(SessionError, match="no level hard"):
@@ -56,7 +61,9 @@ def test_the_moves_plan_is_every_single_move_between_standard_states():
     assert len(codes) == 52 == len(set(codes))  # 6 switch, 20 valve, 6 plunger, 20 slider
     assert "A0 > A2" in codes and "C0 > C4" in codes and "B25 > B0" in codes and "C1 > C0" not in codes
     assert all(len(planned.task.steps) == 1 and planned.level == "moves" for planned in moves)
-    assert [planned.code for planned in plan_moves()] == codes and codes != sorted(codes)  # shuffled, the same way each time
+    assert [planned.code for planned in plan_moves()] == codes and codes != sorted(
+        codes
+    )  # shuffled, the same way each time
     assert [planned.code for planned in plan_moves(seed=1)] != codes
     twice = plan_moves(repeats=2)
     assert len(twice) == 104 and sorted(planned.number for planned in twice) == [0] * 52 + [1] * 52
@@ -67,13 +74,34 @@ def test_smaller_sets_of_moves_for_a_first_round():
 
     # From the middle to each end: every move finishes against a stop, so it is the easiest to do by hand.
     assert move_codes("mid_to_end") == [
-        "A0 > A1", "A0 > A2", "B50 > B0", "B50 > B100", "C2 > C0", "C2 > C4", "D3 > D1", "D3 > D5",
+        "A0 > A1",
+        "A0 > A2",
+        "B50 > B0",
+        "B50 > B100",
+        "C2 > C0",
+        "C2 > C4",
+        "D3 > D1",
+        "D3 > D5",
     ]
     assert move_codes("end_to_end") == [
-        "A1 > A2", "A2 > A1", "B0 > B100", "B100 > B0", "C0 > C4", "C4 > C0", "D1 > D5", "D5 > D1",
+        "A1 > A2",
+        "A2 > A1",
+        "B0 > B100",
+        "B100 > B0",
+        "C0 > C4",
+        "C4 > C0",
+        "D1 > D5",
+        "D5 > D1",
     ]
     assert move_codes("end_to_mid") == [
-        "A1 > A0", "A2 > A0", "B0 > B50", "B100 > B50", "C0 > C2", "C4 > C2", "D1 > D3", "D5 > D3",
+        "A1 > A0",
+        "A2 > A0",
+        "B0 > B50",
+        "B100 > B50",
+        "C0 > C2",
+        "C4 > C2",
+        "D1 > D3",
+        "D5 > D3",
     ]
     assert set(move_codes("mid_to_end") + move_codes("end_to_end") + move_codes("end_to_mid")) < set(move_codes("all"))
     plan = plan_moves(repeats=3, which="mid_to_end")
@@ -84,7 +112,7 @@ def test_smaller_sets_of_moves_for_a_first_round():
 
 def test_moves_come_round_by_round():
     plan = plan_moves(repeats=3, which="mid_to_end")
-    rounds = [plan[index * 8:(index + 1) * 8] for index in range(3)]
+    rounds = [plan[index * 8 : (index + 1) * 8] for index in range(3)]
     for number, one_round in enumerate(rounds):
         # Every round holds each move once, so a session cut short has covered the moves evenly.
         assert sorted(planned.code for planned in one_round) == sorted(move_codes("mid_to_end"))
@@ -125,7 +153,10 @@ def test_one_episode_from_reset_to_record(tmp_path):
     session = open_sim(tmp_path, task="C4 > C0 D5")
     assert session.remaining == 1 and session.current is None and not session.done
     planned = session.begin()
-    assert planned.code == "C4 > C0 D5" and session.instruction == "Push the red plunger all the way in, then set the white slider to 5."
+    assert (
+        planned.code == "C4 > C0 D5"
+        and session.instruction == "Push the red plunger all the way in, then set the white slider to 5."
+    )
     assert session.start["plunger"] == 3.9 and session.board.values()["plunger"] == pytest.approx(3.9, abs=0.1)
     assert not any(session.board.bus.torque_enabled(servo_id) for servo_id in (1, 2, 3, 4))  # released for the robot
     session.go(threaded=False)
@@ -245,7 +276,11 @@ def test_the_box_is_read_in_the_background_while_the_robot_loop_runs(tmp_path):
     session.go()
     time.sleep(0.05)
     assert not session.done and session.snapshot.values["slider"] == pytest.approx(1.0, abs=0.02)
-    bus.place(4, calibration.modules["slider"].raw_lo + (calibration.modules["slider"].raw_hi - calibration.modules["slider"].raw_lo) * (3 - 0.97) / 4.06)
+    bus.place(
+        4,
+        calibration.modules["slider"].raw_lo
+        + (calibration.modules["slider"].raw_hi - calibration.modules["slider"].raw_lo) * (3 - 0.97) / 4.06,
+    )
     deadline = time.monotonic() + 5.0
     while not session.done and time.monotonic() < deadline:
         time.sleep(0.02)

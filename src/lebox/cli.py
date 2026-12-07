@@ -9,9 +9,10 @@ import random
 import statistics
 import sys
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Sequence, TextIO
+from typing import TextIO
 
 from . import __version__
 from .board import Board, Reading
@@ -23,8 +24,8 @@ from .modules import DEFAULT_MODULES, ModuleError, ModuleSpec
 from .motion import Clock, MotionError, MotionSettings, SimClock
 from .scorer import Result, ScoreError, Scorer, score
 from .stops import StopSettings, calibrate_board
-from .task import Start, Task, TaskError, builtin_names, find_task, load_builtin, table_to_dict
 from .suite import SuiteError, load_results, load_suite, run_suite, summarise
+from .task import Start, Task, TaskError, builtin_names, find_task, load_builtin, table_to_dict
 from .trace import TraceError, load_trace, save_trace
 
 BAR_WIDTH = 25
@@ -242,7 +243,9 @@ def describe_result(result: Result) -> list[str]:
     if result.time_to_goal_s is not None:
         lines.append(row("time to goal", f"{result.time_to_goal_s:.1f} s"))
     lines.append(row("progress", f"{result.progress:.0%} (best {result.best_progress:.0%})"))
-    lines.append(row("final error", ", ".join(f"{name} {error:.3g}" for name, error in result.final_error.items()) or "-"))
+    lines.append(
+        row("final error", ", ".join(f"{name} {error:.3g}" for name, error in result.final_error.items()) or "-")
+    )
     lines.append(row("moved", ", ".join(result.moved) or "-"))
     lines.append(row("disturbed", ", ".join(result.disturbed) or "-"))
     return lines
@@ -282,7 +285,9 @@ def _ping(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         if not found:
             out.write(f"No servo answered (tried id {ids[0]} to {ids[-1]}). Check power, cable and port.\n")
             return 1
-        out.write(f"{'id':>3}{'model':>7}{'position':>10}{'volts':>7}{'temp':>6}  {'torque':<7}{'limit':>7}{'cap':>7}\n")
+        out.write(
+            f"{'id':>3}{'model':>7}{'position':>10}{'volts':>7}{'temp':>6}  {'torque':<7}{'limit':>7}{'cap':>7}\n"
+        )
         uncapped = []
         for servo_id in found:
             status = session.bus.read_status(servo_id)
@@ -295,7 +300,9 @@ def _ping(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
                 uncapped.append(servo_id)
         if uncapped:
             ids_text = ", ".join(map(str, uncapped))
-            out.write(f"No torque cap stored on id {ids_text}: 'lebox move' will refuse until 'lebox setup-motors' has run.\n")
+            out.write(
+                f"No torque cap stored on id {ids_text}: 'lebox move' will refuse until 'lebox setup-motors' has run.\n"
+            )
         return 0
     finally:
         session.bus.close()
@@ -459,17 +466,19 @@ def _calibrate(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
                 return True  # the simulated board is built with the high end at the higher reading
             low, high = _end_labels(spec)
             while True:
-                answer = hooks.ask(
-                    f"  {spec.phrase.capitalize()} now rests at one end of its travel. "
-                    f"Which marking is that end, {low} or {high}? "
-                ).strip().lower()
+                answer = (
+                    hooks.ask(
+                        f"  {spec.phrase.capitalize()} now rests at one end of its travel. "
+                        f"Which marking is that end, {low} or {high}? "
+                    )
+                    .strip()
+                    .lower()
+                )
                 if answer in (low.lower(), high.lower()):
                     return answer == high.lower()
                 out.write(f"  Please answer {low} or {high}.\n")
 
-        calibration = calibrate_board(
-            bus, at_high_end, specs, args.board_id, settings, session.clock, report, keep
-        )
+        calibration = calibrate_board(bus, at_high_end, specs, args.board_id, settings, session.clock, report, keep)
         problems = calibration.problems()
         if session.sim:
             path = "(not saved: simulated board)"
@@ -557,8 +566,14 @@ def _selftest(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
                 target = rng.uniform(*spec.work)
                 result = board.move({name: target}, settings, session.clock)[name]
                 records.append(
-                    {"module": name, "target": target, "reached": result.reached, "error": result.error,
-                     "error_ticks": result.error_ticks, "seconds": result.seconds}
+                    {
+                        "module": name,
+                        "target": target,
+                        "reached": result.reached,
+                        "error": result.error,
+                        "error_ticks": result.error_ticks,
+                        "seconds": result.seconds,
+                    }
                 )
                 if out.isatty():
                     out.write(f"\r{name} {index + 1}/{args.n}   ")
@@ -566,7 +581,9 @@ def _selftest(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         if out.isatty():
             out.write("\r" + " " * 30 + "\r")
         out.write(f"Reset repeatability, {args.n} random targets per module (error after torque is released)\n")
-        out.write(f"{'module':<9}{'mean |error|':>14}{'max |error|':>13}{'mean counts':>13}{'max counts':>12}{'mean time':>11}\n")
+        out.write(
+            f"{'module':<9}{'mean |error|':>14}{'max |error|':>13}{'mean counts':>13}{'max counts':>12}{'mean time':>11}\n"
+        )
         for name in modules:
             rows = [record for record in records if record["module"] == name]
             errors = [abs(row["error"]) for row in rows]
@@ -639,11 +656,18 @@ def _task_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
             if not view.live:
                 return
             step = live_scorer.steps[live_scorer.current_step]
-            state = ", ".join(
-                f"{goal.module} {format_value(values[goal.module], board.spec(goal.module).unit)}"
-                for goal in step.goals
-            ) or f"waiting, {max(0.0, step.hold_s - (t - live_scorer.step_clock)):.0f} s left"
-            where = f"step {live_scorer.current_step + 1} of {len(live_scorer.steps)}   " if len(live_scorer.steps) > 1 else ""
+            state = (
+                ", ".join(
+                    f"{goal.module} {format_value(values[goal.module], board.spec(goal.module).unit)}"
+                    for goal in step.goals
+                )
+                or f"waiting, {max(0.0, step.hold_s - (t - live_scorer.step_clock)):.0f} s left"
+            )
+            where = (
+                f"step {live_scorer.current_step + 1} of {len(live_scorer.steps)}   "
+                if len(live_scorer.steps) > 1
+                else ""
+            )
             view.show([f"  {t:5.1f} s of {task.timeout_s:g} s   {where}{state}   (Ctrl+C to stop)"])
 
         episode = run_episode(
@@ -663,7 +687,7 @@ def _task_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
             path = save_trace(args.trace, episode.samples)
             out.write(f"Trace saved to {path}\n")
             if episode.interrupted:
-                out.write("Score it again later with: lebox score " f"{args.task} {path} --aborted 'operator stop'\n")
+                out.write(f"Score it again later with: lebox score {args.task} {path} --aborted 'operator stop'\n")
     return 0
 
 
@@ -706,7 +730,10 @@ def _suite_list(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
 
 
 def describe_summary(rows, title: str) -> list[str]:
-    lines = [title, f"{'level':<9}{'group':<10}{'tasks':>6}{'episodes':>10}{'success':>12}{'95% interval':>16}{'steps done':>14}"]
+    lines = [
+        title,
+        f"{'level':<9}{'group':<10}{'tasks':>6}{'episodes':>10}{'success':>12}{'95% interval':>16}{'steps done':>14}",
+    ]
     for row in rows:
         steps = f"{row.steps_done:.1f} of {row.steps_total:.1f}" if row.steps_total > 1 else "-"
         lines.append(
@@ -732,7 +759,9 @@ def _suite_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         raise UsageError(f"no level named {', '.join(unknown)} (have: {', '.join(suite.levels)})")
     session = open_session(args, hooks)
     skill = {"solve": 1.0, "mixed": 0.8, "idle": 1.0}[args.sim_play]
-    total = (args.episodes or suite.episodes) * sum(1 for item in suite.tasks if not args.level or item.level in args.level)
+    total = (args.episodes or suite.episodes) * sum(
+        1 for item in suite.tasks if not args.level or item.level in args.level
+    )
     done = {"n": 0}
 
     def progress(record: dict) -> None:
@@ -753,7 +782,9 @@ def _suite_run(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         sim_skill=skill,
         progress=None if args.quiet else progress,
     )
-    title = f"{suite.name} v{suite.version}: {args.episodes or suite.episodes} episode(s) per task, {args.wording} wording"
+    title = (
+        f"{suite.name} v{suite.version}: {args.episodes or suite.episodes} episode(s) per task, {args.wording} wording"
+    )
     out.write("\n".join(describe_summary(summarise(records), title)) + "\n")
     out.write(f"Results saved to {Path(args.out) / 'results.jsonl'}\n")
     return 0
@@ -803,7 +834,9 @@ def _board(args: argparse.Namespace, out: TextIO, hooks: Hooks) -> int:
         scale = f"{spec.work[0]:g} to {spec.work[1]:g}{unit}"
         markings = ", ".join(marking.label for marking in spec.markings)
         codes = " ".join(f"{spec.letter}{number:g}" for number in spec.standard_codes)
-        out.write(f"{spec.letter:<5}{spec.name:<9}{spec.servo_id:>9}  {spec.phrase:<18}{scale:<18}{markings:<26}{codes}\n")
+        out.write(
+            f"{spec.letter:<5}{spec.name:<9}{spec.servo_id:>9}  {spec.phrase:<18}{scale:<18}{markings:<26}{codes}\n"
+        )
     return 0
 
 
@@ -830,7 +863,9 @@ def _board_options(parser: argparse.ArgumentParser) -> None:
 
 def _motion_options(parser: argparse.ArgumentParser) -> None:
     group = parser.add_argument_group("motion")
-    group.add_argument("--torque", type=int, default=150, metavar="N", help="torque limit for moves, per mille (default: 150 = 15 %%)")
+    group.add_argument(
+        "--torque", type=int, default=150, metavar="N", help="torque limit for moves, per mille (default: 150 = 15 %%)"
+    )
     group.add_argument("--max-cap", type=int, default=400, metavar="N", help=argparse.SUPPRESS)
 
 
@@ -866,16 +901,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     setup = commands.add_parser("setup-motors", help="give each servo its id and a stored torque cap")
     _board_options(setup)
-    setup.add_argument("--cap", type=int, default=300, metavar="N", help="torque cap to store, per mille (default: 300 = 30 %%)")
+    setup.add_argument(
+        "--cap", type=int, default=300, metavar="N", help="torque cap to store, per mille (default: 300 = 30 %%)"
+    )
     setup.add_argument("--scan-to", type=int, default=8, metavar="N", help="highest id to look for (default: 8)")
     setup.add_argument("--max-cap", type=int, default=400, help=argparse.SUPPRESS)
     setup.set_defaults(run=_setup_motors)
 
     calibrate = commands.add_parser("calibrate", help="find each module's hard stops")
     _board_options(calibrate)
-    calibrate.add_argument("--bench", action="store_true", help="loose servos without stops: the present position becomes mid-travel")
-    calibrate.add_argument("--only", nargs="+", metavar="MODULE", help="calibrate these modules again and keep the others")
-    calibrate.add_argument("--max-torque", type=int, default=200, metavar="N", help="highest torque limit to try, per mille (default: 200 = 20 %%)")
+    calibrate.add_argument(
+        "--bench", action="store_true", help="loose servos without stops: the present position becomes mid-travel"
+    )
+    calibrate.add_argument(
+        "--only", nargs="+", metavar="MODULE", help="calibrate these modules again and keep the others"
+    )
+    calibrate.add_argument(
+        "--max-torque",
+        type=int,
+        default=200,
+        metavar="N",
+        help="highest torque limit to try, per mille (default: 200 = 20 %%)",
+    )
     calibrate.add_argument("--max-cap", type=int, default=400, metavar="N", help=argparse.SUPPRESS)
     calibrate.set_defaults(run=_calibrate)
 
@@ -941,7 +988,9 @@ def build_parser() -> argparse.ArgumentParser:
     task_run.add_argument("--no-reset", action="store_true", help="score from wherever the modules are now")
     task_run.add_argument("--trace", metavar="FILE", help="save the episode's trace here")
     task_run.add_argument("--hz", type=float, default=20.0, help="samples per second (default: 20)")
-    task_run.add_argument("--sim-play", choices=["solve", "idle"], default="solve", help="what the simulated hand does (with --sim)")
+    task_run.add_argument(
+        "--sim-play", choices=["solve", "idle"], default="solve", help="what the simulated hand does (with --sim)"
+    )
     task_run.set_defaults(run=_task_run)
 
     codes = commands.add_parser("codes", help="list the standard step codes and their wordings")
@@ -961,10 +1010,22 @@ def build_parser() -> argparse.ArgumentParser:
     _motion_options(suite_run)
     suite_run.add_argument("--suite", metavar="FILE", help="a suite file, instead of the built-in standard test")
     suite_run.add_argument("--out", required=True, metavar="DIR", help="folder for results.jsonl and the traces")
-    suite_run.add_argument("--episodes", type=int, metavar="N", help="episodes per task (default: the suite's own number)")
+    suite_run.add_argument(
+        "--episodes", type=int, metavar="N", help="episodes per task (default: the suite's own number)"
+    )
     suite_run.add_argument("--level", action="append", metavar="ID", help="run this level only (repeatable)")
-    suite_run.add_argument("--wording", choices=["plain", "varied"], default="plain", help="plain sentences, or one of the alternatives per episode")
-    suite_run.add_argument("--sim-play", choices=["solve", "mixed", "idle"], default="solve", help="what the simulated hand does (with --sim)")
+    suite_run.add_argument(
+        "--wording",
+        choices=["plain", "varied"],
+        default="plain",
+        help="plain sentences, or one of the alternatives per episode",
+    )
+    suite_run.add_argument(
+        "--sim-play",
+        choices=["solve", "mixed", "idle"],
+        default="solve",
+        help="what the simulated hand does (with --sim)",
+    )
     suite_run.add_argument("--quiet", action="store_true", help="print only the summary")
     suite_run.set_defaults(run=_suite_run)
     suite_report = suite_commands.add_parser("report", help="print the summary of an earlier run")

@@ -25,7 +25,8 @@ come first.
 from __future__ import annotations
 
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .bus import MAX_OFFSET, BusError, ServoStatus, _permille
 
@@ -248,7 +249,9 @@ class FeetechBus:
         self._write_stored(servo_id, MAX_POSITION, int(high))
         stored = self.read_position_limits(servo_id)
         if stored != (low, high):
-            raise BusError(f"servo {servo_id} did not take the position limits: wrote {(low, high)}, read back {stored}")
+            raise BusError(
+                f"servo {servo_id} did not take the position limits: wrote {(low, high)}, read back {stored}"
+            )
 
     def read_status(self, servo_id: int) -> ServoStatus:
         return ServoStatus(

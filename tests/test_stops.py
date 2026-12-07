@@ -3,16 +3,15 @@
 import io
 
 import pytest
-
 from fake_serial import FakeSerial
+
 from lebox import (
     Board,
     Calibration,
-    CalibrationError,
     SimBus,
     SimClock,
-    StopSettings,
     StopsError,
+    StopSettings,
     calibrate_board,
     find_stops,
 )
@@ -29,7 +28,12 @@ def module(spec, low_stop=1500.0, at=0.5, **kwargs):
     """One simulated module: its low stop at ``low_stop`` on the unwrapped scale, resting at fraction ``at`` of its travel."""
     travel = spec.expected_travel_ticks
     servo = SimServo(
-        position=low_stop + at * travel, stop_a=low_stop, stop_b=low_stop + travel, torque_cap=CAP, torque_limit=CAP, **kwargs
+        position=low_stop + at * travel,
+        stop_a=low_stop,
+        stop_b=low_stop + travel,
+        torque_cap=CAP,
+        torque_limit=CAP,
+        **kwargs,
     )
     bus = SimBus({spec.servo_id: servo})
     return bus, servo, SimClock(bus)
@@ -85,7 +89,12 @@ def test_a_tight_spot_is_not_taken_for_a_stop():
     servo.tight = (middle - 40, middle + 40, 140)
     result = find_stops(bus, DIAL, clock=clock)
     assert result.torque == 150 and result.travel == pytest.approx(DIAL.expected_travel_ticks, abs=3)
-    assert [attempt.note for attempt in result.attempts[:-1]] == ["did not move", "stopped short", "stopped short", "stopped short"]
+    assert [attempt.note for attempt in result.attempts[:-1]] == [
+        "did not move",
+        "stopped short",
+        "stopped short",
+        "stopped short",
+    ]
     assert all(attempt.travel < 0.5 * DIAL.expected_travel_ticks for attempt in result.attempts[1:-1])
 
 
@@ -204,7 +213,9 @@ def test_a_whole_board_is_calibrated_and_then_reads_true():
         servo = servos[spec.servo_id]
         assert not bus.torque_enabled(spec.servo_id)
         # Parked mid-travel, which reads as the middle of the scale.
-        assert board.values()[spec.name] == pytest.approx(sum(spec.stops) / 2, abs=(spec.stops[1] - spec.stops[0]) * 0.01)
+        assert board.values()[spec.name] == pytest.approx(
+            sum(spec.stops) / 2, abs=(spec.stops[1] - spec.stops[0]) * 0.01
+        )
         # Put by hand on the stop at the higher encoder reading, it reads as the end the person named.
         bus.place(spec.servo_id, servo.stop_b)
         expected = spec.stops[1] if high_at_up[spec.name] else spec.stops[0]
@@ -311,7 +322,9 @@ def test_a_servo_that_does_not_apply_the_offset_is_caught_before_anything_moves(
 
     with pytest.raises(StopsError, match="did not re-centre"):
         find_stops(bus, SLIDER, clock=NoWait())
-    assert fake.get(4, 40) == 0 and not any(packet[4:6] == bytes([0x03, 40]) and packet[6] == 1 for packet in fake.written)
+    assert fake.get(4, 40) == 0 and not any(
+        packet[4:6] == bytes([0x03, 40]) and packet[6] == 1 for packet in fake.written
+    )
 
 
 # The command
@@ -343,7 +356,9 @@ def home(tmp_path, monkeypatch):
 def test_calibrate_on_the_simulated_board():
     code, text = run("calibrate", "--sim")
     assert code == 0
-    assert "  switch: 5 %: did not move\n  switch: 7.5 %: stops at 1569 and 2525, travel 956 counts (design 956)\n" in text
+    assert (
+        "  switch: 5 %: did not move\n  switch: 7.5 %: stops at 1569 and 2525, travel 956 counts (design 956)\n" in text
+    )
     assert "dial       2      488      3606    3118    3118    7.5 %" in text
     assert "(not saved: simulated board)" in text
 
@@ -407,7 +422,12 @@ def test_calibrate_one_module_first_and_the_rest_after(home, capsys):
     code, text = run("calibrate", "--port", "/dev/box", "--only", "switch", "dial", "plunger", hooks=hooks)
     assert code == 0 and "Every module is parked mid-travel" in text
     whole = Calibration.load(home / "calibration" / "box.json")
-    assert whole.modules["slider"] == first.modules["slider"] and set(whole.modules) == {"switch", "dial", "plunger", "slider"}
+    assert whole.modules["slider"] == first.modules["slider"] and set(whole.modules) == {
+        "switch",
+        "dial",
+        "plunger",
+        "slider",
+    }
 
     # One module again later: answered the other way round, its scale turns over.
     bus.closed = False

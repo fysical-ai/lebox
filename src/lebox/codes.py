@@ -32,9 +32,10 @@ and a wait that may be left up to ``EARLY_FRACTION`` of its length early.
 from __future__ import annotations
 
 import re
-from functools import lru_cache
+from collections.abc import Iterable
+from functools import cache
 from importlib import resources
-from typing import Any, Iterable
+from typing import Any
 
 import yaml
 
@@ -62,7 +63,7 @@ def looks_like_codes(text: str) -> bool:
     )
 
 
-@lru_cache(maxsize=None)
+@cache
 def _wordings() -> dict[str, Any]:
     text = resources.files("lebox.library").joinpath("wordings.yaml").read_text(encoding="utf-8")
     return yaml.safe_load(text)
@@ -109,7 +110,9 @@ def _step(token: str, tiles: dict[str, ModuleSpec], step_time_s: float = STEP_TI
     for part in token.split("+"):
         match = _PART.fullmatch(part)
         if not match:
-            raise TaskError(f"'{part}' is not a step code; write a tile letter and a number (B50), a wait (W30) or a put-back (AS)")
+            raise TaskError(
+                f"'{part}' is not a step code; write a tile letter and a number (B50), a wait (W30) or a put-back (AS)"
+            )
         letter, back, number = match.groups()
         spec = _tile(letter, tiles, part)
         if spec.name in reach:
@@ -146,7 +149,9 @@ def codes_to_dict(
     for token in start_text.split():
         match = _PART.fullmatch(token)
         if not match or match.group(2):
-            raise TaskError(f"'{token}' cannot be part of a start state; write a tile letter and a number, such as B100")
+            raise TaskError(
+                f"'{token}' cannot be part of a start state; write a tile letter and a number, such as B100"
+            )
         spec = _tile(match.group(1), tiles, token)
         if spec.name in start:
             raise TaskError(f"the start state gives tile {spec.letter} twice")

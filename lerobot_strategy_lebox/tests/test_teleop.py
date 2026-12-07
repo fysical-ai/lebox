@@ -29,7 +29,7 @@ def command(*flags):
 
 
 def parse(argv):
-    import lerobot.robots.so_follower  # noqa: F401
+    import lerobot.robots.so_follower
     import lerobot.teleoperators.so_leader  # noqa: F401
 
     return draccus.parse(LeboxRecordConfig, args=argv)
@@ -41,7 +41,12 @@ def test_with_no_flags_it_is_five_minutes_of_the_easy_moves_with_voice_and_viewe
     assert cfg.robot.port == "/dev/serial/by-id/usb-A" and cfg.teleop.port == "/dev/serial/by-id/usb-B"
     assert cfg.robot.id == "follower" and cfg.teleop.id == "leader"
     assert list(cfg.robot.cameras) == ["front"] and cfg.robot.cameras["front"].width == 640
-    assert (cfg.box.port, cfg.box.moves, cfg.box.minutes, cfg.box.step_time_s) == ("/dev/serial/by-id/usb-C", "mid_to_end", 5.0, 30.0)
+    assert (cfg.box.port, cfg.box.moves, cfg.box.minutes, cfg.box.step_time_s) == (
+        "/dev/serial/by-id/usb-C",
+        "mid_to_end",
+        5.0,
+        30.0,
+    )
     assert cfg.box.out == "runs/lebox_teleop_20261202_160000"  # a fresh results folder every session
     assert cfg.display_data and cfg.play_sounds and cfg.attempts == 1  # a missed one is not asked for again
     assert cfg.dataset.repo_id == "fysical/lebox_teleop" and cfg.dataset.push_to_hub and cfg.dataset.private
@@ -50,7 +55,11 @@ def test_with_no_flags_it_is_five_minutes_of_the_easy_moves_with_voice_and_viewe
 
 
 def test_the_things_that_change_between_sessions_are_short_flags(rig):
-    cfg = parse(command("--minutes", "10", "--moves", "all", "--seconds", "20", "--name", "lebox_all", "--no-viewer", "--no-voice"))
+    cfg = parse(
+        command(
+            "--minutes", "10", "--moves", "all", "--seconds", "20", "--name", "lebox_all", "--no-viewer", "--no-voice"
+        )
+    )
     assert (cfg.box.moves, cfg.box.minutes, cfg.box.step_time_s) == ("all", 10.0, 20.0)
     assert not cfg.display_data and not cfg.play_sounds and cfg.dataset.repo_id == "fysical/lebox_all"
 

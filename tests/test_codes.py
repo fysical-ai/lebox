@@ -27,7 +27,8 @@ def test_the_plunger_has_three_standard_states_and_a_tolerance_an_arm_can_meet()
     half = task_from_codes("C2")
     assert half.signature == "plunger=2±0.5 within 20s"
     assert half.steps[0].say == (
-        "Set the red plunger half way", "Leave the red plunger half way between in and out",
+        "Set the red plunger half way",
+        "Leave the red plunger half way between in and out",
         "Move the red plunger to its middle position",
     )
     # A tile the start leaves out begins at one of its other standard states: in or out, never a ring next door.
@@ -95,7 +96,22 @@ def test_in_between_values_are_legal_but_have_no_library_wording():
 def test_standard_steps_come_with_a_plain_sentence_and_alternatives():
     rows = standard_steps()
     assert [code for code, _, _ in rows] == [
-        "A0", "A1", "A2", "B0", "B25", "B50", "B75", "B100", "C0", "C2", "C4", "D1", "D2", "D3", "D4", "D5",
+        "A0",
+        "A1",
+        "A2",
+        "B0",
+        "B25",
+        "B50",
+        "B75",
+        "B100",
+        "C0",
+        "C2",
+        "C4",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
     ]
     assert all(plain and len(others) == 2 for _, plain, others in rows)
     for code, plain, _ in rows:
@@ -106,11 +122,19 @@ def test_standard_steps_come_with_a_plain_sentence_and_alternatives():
         # The plain sentence is exactly what the task would generate with no library.
         assert task_from_codes(code).plain_wording(task_from_codes(code).steps[0]) == plain
     task = task_from_codes("B0")
-    assert task.steps[0].say == ("Set the blue valve to CLOSED", "Close the blue valve", "Turn the blue valve all the way closed")
+    assert task.steps[0].say == (
+        "Set the blue valve to CLOSED",
+        "Close the blue valve",
+        "Turn the blue valve all the way closed",
+    )
     assert {task.sample_instruction(random.Random(seed)) for seed in range(30)} == set(task.steps[0].say)
     back = task_from_codes("A2 D3 AS").steps[2].say
     assert back[0] == "Put the black switch back where it started" and len(back) == 3
-    assert task_from_codes("W30").steps[0].say == ("Wait 30 seconds", "Pause for 30 seconds", "Hold still for 30 seconds")
+    assert task_from_codes("W30").steps[0].say == (
+        "Wait 30 seconds",
+        "Pause for 30 seconds",
+        "Hold still for 30 seconds",
+    )
 
 
 def test_codes_for_only_speaks_for_standard_steps():

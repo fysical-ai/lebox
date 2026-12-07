@@ -86,12 +86,25 @@ def test_a_run_is_repeatable_and_a_perfect_hand_passes_everything(tmp_path):
 
 def test_plain_and_varied_wording(tmp_path):
     suite = load_suite()
-    plain = run_suite(suite, sim_board, tmp_path / "p", episodes=4, levels=["single"], sim_play="solve", save_traces=False)
-    varied = run_suite(suite, sim_board, tmp_path / "v", episodes=4, levels=["single"], sim_play="solve", varied_wording=True, save_traces=False)
+    plain = run_suite(
+        suite, sim_board, tmp_path / "p", episodes=4, levels=["single"], sim_play="solve", save_traces=False
+    )
+    varied = run_suite(
+        suite,
+        sim_board,
+        tmp_path / "v",
+        episodes=4,
+        levels=["single"],
+        sim_play="solve",
+        varied_wording=True,
+        save_traces=False,
+    )
     b0 = lambda records: {r["instruction"] for r in records if r["code"] == "B25 > B0"}
     assert b0(plain) == {"Set the blue valve to CLOSED"}
     assert len(b0(varied)) > 1 and b0(varied) <= {
-        "Set the blue valve to CLOSED", "Close the blue valve", "Turn the blue valve all the way closed"
+        "Set the blue valve to CLOSED",
+        "Close the blue valve",
+        "Turn the blue valve all the way closed",
     }
     assert not (tmp_path / "p" / "traces").exists()
     # The wording changes; the task, the start state and the outcome do not.
@@ -107,12 +120,21 @@ def test_an_idle_robot_fails_everything_except_the_restraint_task(tmp_path):
 
 
 def test_summary_counts_and_intervals(tmp_path):
-    records = run_suite(load_suite(), sim_board, tmp_path, episodes=3, sim_play="solve", sim_skill=0.8, save_traces=False)
+    records = run_suite(
+        load_suite(), sim_board, tmp_path, episodes=3, sim_play="solve", sim_skill=0.8, save_traces=False
+    )
     rows = summarise(records)
     assert [(row.level, row.group) for row in rows] == [
-        ("single", "stops"), ("single", "marks"), ("single", "turns"), ("single", "all"),
-        ("short", "pairs"), ("short", "triples"), ("short", "all"),
-        ("long", "revisit"), ("long", "timed"), ("long", "all"),
+        ("single", "stops"),
+        ("single", "marks"),
+        ("single", "turns"),
+        ("single", "all"),
+        ("short", "pairs"),
+        ("short", "triples"),
+        ("short", "all"),
+        ("long", "revisit"),
+        ("long", "timed"),
+        ("long", "all"),
         ("control", "all"),
     ]
     single = rows[3]
@@ -159,7 +181,11 @@ def test_suite_commands(tmp_path, capsys):
 
 def test_codes_and_build_commands(tmp_path):
     code, text = run("codes")
-    assert code == 0 and text.splitlines()[4] == "B0    Set the blue valve to CLOSED      Close the blue valve; Turn the blue valve all the way closed"
+    assert (
+        code == 0
+        and text.splitlines()[4]
+        == "B0    Set the blue valve to CLOSED      Close the blue valve; Turn the blue valve all the way closed"
+    )
     code, text = run("task", "show", "B50 W30 D5")
     assert code == 0 and text.splitlines()[:2] == ["b50_w30_d5", "  code         B50 W30 D5"]
     output = tmp_path / "t.yaml"
@@ -172,7 +198,9 @@ def test_codes_and_build_commands(tmp_path):
 
 def test_a_broken_suite_file_is_reported(tmp_path):
     path = tmp_path / "suite.yaml"
-    path.write_text("name: x\nversion: '1'\nepisodes: 1\nseed: 1\nlevels:\n  - id: a\n    groups:\n      - id: g\n        tasks: ['Z9']\n")
+    path.write_text(
+        "name: x\nversion: '1'\nepisodes: 1\nseed: 1\nlevels:\n  - id: a\n    groups:\n      - id: g\n        tasks: ['Z9']\n"
+    )
     with pytest.raises(SuiteError, match="task 'Z9' in a/g: 'Z9': there is no tile Z"):
         load_suite(path)
     path.write_text("name: x\n")

@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from lebox.modules import DEFAULT_MODULES, DIAL, PLUNGER, SLIDER, SWITCH, ModuleError, ModuleSpec, Marking
+from lebox.modules import DEFAULT_MODULES, DIAL, PLUNGER, SLIDER, SWITCH, Marking, ModuleError, ModuleSpec
 
 
 def test_default_board_is_the_four_v02_modules_on_ids_1_to_4():

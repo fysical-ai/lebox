@@ -42,6 +42,12 @@ def test_a_rig_file_that_is_missing_or_incomplete_says_what_to_do(tmp_path):
     with pytest.raises(RigError, match="not valid YAML"):
         load_rig(path)
     # Cameras and the hub user are optional.
-    path.write_text("\n".join(line for line in GOOD.splitlines() if "front" not in line and "cameras" not in line and "hub_user" not in line))
+    path.write_text(
+        "\n".join(
+            line
+            for line in GOOD.splitlines()
+            if "front" not in line and "cameras" not in line and "hub_user" not in line
+        )
+    )
     rig = load_rig(path)
     assert rig.cameras == {} and rig.hub_user is None

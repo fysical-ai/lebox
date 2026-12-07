@@ -15,9 +15,10 @@ and the short commands (``lebox-teleop``) read it::
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import yaml
 
@@ -54,14 +55,18 @@ def rig_path() -> Path:
 def _arm(data: Mapping[str, Any], key: str, path: Path) -> Mapping[str, Any]:
     arm = data.get(key)
     if not isinstance(arm, Mapping) or not all(arm.get(name) for name in ("type", "port", "id")):
-        raise RigError(f"{path}: '{key}' needs a type, a port and an id, for example {{type: so101_{key}, port: /dev/ttyACM0, id: {key}}}")
+        raise RigError(
+            f"{path}: '{key}' needs a type, a port and an id, for example {{type: so101_{key}, port: /dev/ttyACM0, id: {key}}}"
+        )
     return dict(arm)
 
 
 def load_rig(path: Path | str | None = None) -> Rig:
     path = Path(path) if path is not None else rig_path()
     if not path.is_file():
-        raise RigError(f"no rig file at {path}. It lists the arm's and the box's ports once; see docs/lerobot.md for how to write it.")
+        raise RigError(
+            f"no rig file at {path}. It lists the arm's and the box's ports once; see docs/lerobot.md for how to write it."
+        )
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as exc:

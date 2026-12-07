@@ -37,8 +37,8 @@ stopped at; ``steps_completed`` says how far it got.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
-from typing import Iterable, Mapping
 
 from .modules import DEFAULT_MODULES, ModuleSpec
 from .task import Goal, Step, Task

@@ -62,7 +62,10 @@ def test_the_standard_description_is_generated_from_the_steps():
     reworded = make(steps=[{**step, "say": "Something else entirely"} for step in VALVE_WAIT_SLIDER["steps"]])
     assert reworded.signature == TASK.signature  # wording does not change what the task is
     assert load_builtin("slider_to_3").signature == "slider=3±0.15"
-    other = make(start={"dial": 10, "switch": "I"}, steps=[{"reach": {"dial": {"min": 75}}}, {"reach": {"switch": "II"}}, {"reach": {"switch": "start"}}])
+    other = make(
+        start={"dial": 10, "switch": "I"},
+        steps=[{"reach": {"dial": {"min": 75}}}, {"reach": {"switch": "II"}}, {"reach": {"switch": "start"}}],
+    )
     assert other.signature == "dial=75..100.741 | switch=40±5 | switch=start±5"
 
 
@@ -77,7 +80,9 @@ def test_the_instruction_is_the_whole_sequence():
 
 
 def test_a_whole_task_wording_takes_precedence_over_the_steps():
-    task = make(instruction=["Half open the valve, give it thirty seconds, then slider to 5", "Valve 50, wait, slider 5"])
+    task = make(
+        instruction=["Half open the valve, give it thirty seconds, then slider to 5", "Valve 50, wait, slider 5"]
+    )
     assert task.instruction == "Half open the valve, give it thirty seconds, then slider to 5"
     assert {task.sample_instruction(random.Random(seed)) for seed in range(20)} == set(task.instructions)
 
@@ -106,7 +111,12 @@ def test_steps_without_wording_get_a_plain_generated_sentence():
 
 def test_a_one_step_task_can_have_several_wordings_and_no_wording_at_all():
     task = Task.from_dict(
-        {"name": "close", "instruction": ["Close the blue valve", "Turn the blue dial to 0%"], "start": {"dial": 60}, "goal": {"dial": 0}}
+        {
+            "name": "close",
+            "instruction": ["Close the blue valve", "Turn the blue dial to 0%"],
+            "start": {"dial": 60},
+            "goal": {"dial": 0},
+        }
     )
     assert task.instruction == "Close the blue valve" and len(task.instructions) == 2
     bare = Task.from_dict({"name": "close", "start": {"dial": 60}, "goal": {"dial": 0}})
@@ -115,7 +125,10 @@ def test_a_one_step_task_can_have_several_wordings_and_no_wording_at_all():
 
 
 def test_start_as_a_target_means_where_the_module_began():
-    task = make(start={"switch": "I", "slider": 1}, steps=[{"reach": {"switch": "II"}}, {"reach": {"switch": {"target": "start", "tol": 2}}}])
+    task = make(
+        start={"switch": "I", "slider": 1},
+        steps=[{"reach": {"switch": "II"}}, {"reach": {"switch": {"target": "start", "tol": 2}}}],
+    )
     back = task.steps[1].goals[0]
     assert back.from_start and (back.low, back.high) == (-2.0, 2.0)
     fixed = back.resolved(-40.0)
@@ -265,7 +278,9 @@ def test_a_finished_step_must_stay_finished(episode):
 
 
 def test_passing_through_an_intermediate_goal_does_not_complete_the_step(episode):
-    task = make(start={"slider": 1, "dial": 10}, steps=[{"reach": {"slider": 3}, "within_s": 10}, {"reach": {"dial": 50}}])
+    task = make(
+        start={"slider": 1, "dial": 10}, steps=[{"reach": {"slider": 3}, "within_s": 10}, {"reach": {"dial": 50}}]
+    )
     result = play(episode, task, [(0.0, 2.0, "slider", 5.0)])
     assert result.outcome == "overshoot" and result.steps_completed == 0
 
@@ -374,7 +389,10 @@ def test_table_cells():
         {"reach": {"switch": "start", "dial": {"target": 12.5, "tol": 2.5}}},
         {"reach": {"dial": {"max": 5}, "slider": 4}},
     ]
-    assert Task.from_dict(data).signature == "switch=40±5 & dial=75..100.741 within 15s | switch=start±5 & dial=12.5±2.5 | dial=-0.740741..5 & slider=4±0.15"
+    assert (
+        Task.from_dict(data).signature
+        == "switch=40±5 & dial=75..100.741 within 15s | switch=start±5 & dial=12.5±2.5 | dial=-0.740741..5 & slider=4±0.15"
+    )
 
 
 @pytest.mark.parametrize(

@@ -62,10 +62,11 @@ from __future__ import annotations
 
 import random
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 import yaml
 
@@ -73,7 +74,16 @@ from .modules import DEFAULT_MODULES, ModuleError, ModuleSpec
 
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 _TOP_KEYS = {
-    "name", "instruction", "start", "goal", "steps", "others", "others_tol", "hold_s", "settle_s", "timeout_s",
+    "name",
+    "instruction",
+    "start",
+    "goal",
+    "steps",
+    "others",
+    "others_tol",
+    "hold_s",
+    "settle_s",
+    "timeout_s",
 }
 _STEP_KEYS = {"say", "reach", "within_s", "hold_s", "early_s"}
 _BUILTIN_PACKAGE = "lebox.builtin_tasks"
@@ -97,7 +107,7 @@ class Goal:
     """The goal is wherever the module was when the episode began; ``low`` and
     ``high`` are then offsets either side of that position."""
 
-    def resolved(self, start_value: float) -> "Goal":
+    def resolved(self, start_value: float) -> Goal:
         """This goal as a fixed region, given where the module started."""
         if not self.from_start:
             return self
@@ -270,7 +280,7 @@ class Task:
     # Loading
 
     @classmethod
-    def from_dict(cls, data: Any, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> "Task":
+    def from_dict(cls, data: Any, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> Task:
         if not isinstance(data, dict):
             raise TaskError("a task must be a mapping of settings (name, steps or goal, start, ...)")
         by_name = {spec.name: spec for spec in specs}
@@ -333,7 +343,7 @@ class Task:
         )
 
     @classmethod
-    def from_yaml(cls, text: str, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> "Task":
+    def from_yaml(cls, text: str, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> Task:
         try:
             data = yaml.safe_load(text)
         except yaml.YAMLError as exc:
@@ -341,7 +351,7 @@ class Task:
         return cls.from_dict(data, specs)
 
     @classmethod
-    def load(cls, path: Path | str, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> "Task":
+    def load(cls, path: Path | str, specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> Task:
         source = Path(path)
         try:
             text = source.read_text(encoding="utf-8")
@@ -542,12 +552,16 @@ def _parse_goals(task: str, section: str, raw: Any, by_name: Mapping[str, Module
             continue
         if not isinstance(entry, dict):
             target = _resolve(task, section, spec, entry)
-            goals.append(Goal(spec.name, target - spec.tolerance, target + spec.tolerance, target, margin=spec.tolerance))
+            goals.append(
+                Goal(spec.name, target - spec.tolerance, target + spec.tolerance, target, margin=spec.tolerance)
+            )
             continue
         keys = set(entry)
         if "target" in keys:
             if keys - {"target", "tol"}:
-                raise TaskError(f"{task}: {section} {module}: with 'target' only 'tol' may be added, got {sorted(keys)}")
+                raise TaskError(
+                    f"{task}: {section} {module}: with 'target' only 'tol' may be added, got {sorted(keys)}"
+                )
             tol = _number(task, f"{section} {module} tol", entry.get("tol", spec.tolerance))
             if tol <= 0:
                 raise TaskError(f"{task}: {section} {module}: 'tol' must be greater than 0")
@@ -586,7 +600,9 @@ def _parse_steps(task: str, raw: Any, by_name: Mapping[str, ModuleSpec]) -> tupl
             raise TaskError(f"{task}: {where}: a step is a mapping with 'reach' or 'hold_s'")
         unknown = sorted(set(map(str, entry)) - _STEP_KEYS)
         if unknown:
-            raise TaskError(f"{task}: {where}: unknown setting(s): {', '.join(unknown)}. Allowed: {', '.join(sorted(_STEP_KEYS))}")
+            raise TaskError(
+                f"{task}: {where}: unknown setting(s): {', '.join(unknown)}. Allowed: {', '.join(sorted(_STEP_KEYS))}"
+            )
         say = _wordings(task, f"{where} say", entry.get("say"))
         is_reach, is_hold = entry.get("reach") is not None, entry.get("hold_s") is not None
         if is_reach == is_hold:
@@ -599,10 +615,19 @@ def _parse_steps(task: str, raw: Any, by_name: Mapping[str, ModuleSpec]) -> tupl
                 within = _number(task, f"{where} within_s", within)
                 if within <= 0:
                     raise TaskError(f"{task}: {where}: 'within_s' must be greater than 0")
-            steps.append(Step("reach", goals=_parse_goals(task, f"{where} reach", entry["reach"], by_name), say=say, within_s=within))
+            steps.append(
+                Step(
+                    "reach",
+                    goals=_parse_goals(task, f"{where} reach", entry["reach"], by_name),
+                    say=say,
+                    within_s=within,
+                )
+            )
         else:
             if entry.get("within_s") is not None:
-                raise TaskError(f"{task}: {where}: 'within_s' belongs to a reach step; the step after a hold sets how late the robot may be")
+                raise TaskError(
+                    f"{task}: {where}: 'within_s' belongs to a reach step; the step after a hold sets how late the robot may be"
+                )
             hold = _number(task, f"{where} hold_s", entry["hold_s"])
             early = _number(task, f"{where} early_s", entry.get("early_s", 0.0))
             if hold <= 0:
@@ -613,9 +638,7 @@ def _parse_steps(task: str, raw: Any, by_name: Mapping[str, ModuleSpec]) -> tupl
     return tuple(steps)
 
 
-def _parse_start(
-    task: str, raw: Any, by_name: Mapping[str, ModuleSpec], steps: tuple[Step, ...]
-) -> dict[str, Start]:
+def _parse_start(task: str, raw: Any, by_name: Mapping[str, ModuleSpec], steps: tuple[Step, ...]) -> dict[str, Start]:
     if raw is None:
         raw = {}
     if not isinstance(raw, dict):

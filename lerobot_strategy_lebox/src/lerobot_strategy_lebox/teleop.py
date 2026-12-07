@@ -29,14 +29,30 @@ def build_parser() -> argparse.ArgumentParser:
         "and recording stops when the task is done. A missed one is skipped, never repeated straight away.",
     )
     what = parser.add_argument_group("what to record")
-    what.add_argument("--moves", choices=MOVE_SETS, default=None, help="cycle through a set of single moves (default: mid_to_end, the easy ones)")
-    what.add_argument("--task", metavar="CODES", help='one task instead of moves, as step codes or a task name, e.g. "C4 > C0"')
+    what.add_argument(
+        "--moves",
+        choices=MOVE_SETS,
+        default=None,
+        help="cycle through a set of single moves (default: mid_to_end, the easy ones)",
+    )
+    what.add_argument(
+        "--task", metavar="CODES", help='one task instead of moves, as step codes or a task name, e.g. "C4 > C0"'
+    )
     what.add_argument("--minutes", type=float, default=None, help="length of the session (default: 5 for moves)")
-    what.add_argument("--episodes", type=int, default=None, help="rounds of the moves, or repeats of the task, instead of a length in minutes")
+    what.add_argument(
+        "--episodes",
+        type=int,
+        default=None,
+        help="rounds of the moves, or repeats of the task, instead of a length in minutes",
+    )
     what.add_argument("--seconds", type=float, default=30.0, help="time allowed per action (default: 30)")
-    what.add_argument("--wording", choices=("plain", "varied"), default="plain", help="how the instruction is worded (default: plain)")
+    what.add_argument(
+        "--wording", choices=("plain", "varied"), default="plain", help="how the instruction is worded (default: plain)"
+    )
     where = parser.add_argument_group("where it goes")
-    where.add_argument("--name", default="lebox_teleop", help="dataset name; LeRobot adds the date and time (default: lebox_teleop)")
+    where.add_argument(
+        "--name", default="lebox_teleop", help="dataset name; LeRobot adds the date and time (default: lebox_teleop)"
+    )
     where.add_argument("--local", action="store_true", help="keep the dataset on this computer; do not upload it")
     where.add_argument("--public", action="store_true", help="upload the dataset as public (default: private)")
     how = parser.add_argument_group("how")
@@ -54,8 +70,12 @@ def build_argv(rig: Rig, args: argparse.Namespace, stamp: str) -> list[str]:
     upload = not args.local and rig.hub_user is not None
     owner = rig.hub_user if upload else "local"
     argv = [
-        f"--robot.type={rig.follower['type']}", f"--robot.port={rig.follower['port']}", f"--robot.id={rig.follower['id']}",
-        f"--teleop.type={rig.leader['type']}", f"--teleop.port={rig.leader['port']}", f"--teleop.id={rig.leader['id']}",
+        f"--robot.type={rig.follower['type']}",
+        f"--robot.port={rig.follower['port']}",
+        f"--robot.id={rig.follower['id']}",
+        f"--teleop.type={rig.leader['type']}",
+        f"--teleop.port={rig.leader['port']}",
+        f"--teleop.id={rig.leader['id']}",
     ]
     if rig.cameras:
         argv.append(f"--robot.cameras={rig.cameras_flag}")
