@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import random
 import time
 
 import pytest
@@ -325,6 +326,56 @@ def test_options_say_what_is_wrong(tmp_path, monkeypatch):
     with pytest.raises(CalibrationError, match="not for a whole assembled box"):
         BoxOptions(port="/dev/ttyACM1", out=str(tmp_path / "r")).open()
     assert len(BoxOptions(sim=True, moves="all", episodes=2).plan()) == 104
-    with pytest.raises(SessionError, match="moves must be one of all, mid_to_end, end_to_end, end_to_mid"):
+    with pytest.raises(SessionError, match="moves must be one of all, mid_to_end, end_to_end, end_to_mid, first_round"):
         BoxOptions(sim=True, moves="true").plan()
     assert len(BoxOptions(sim=True).plan()) == 420 and len(BoxOptions(sim=True, suite="v1").plan()) == 370
+
+
+def test_the_first_round_starts_every_episode_from_the_same_scene(tmp_path):
+    from lebox.session import FIRST_ROUND_START, move_codes
+
+    codes = move_codes("first_round")
+    assert codes == [f"{FIRST_ROUND_START} > {goal}" for goal in ("A1", "A2", "B0", "B100", "C0", "C4", "D1", "D5")]
+    plan = plan_moves(repeats=2, which="first_round")
+    assert sorted(planned.group for planned in plan) == sorted("AABBCCDD" * 2)  # grouped by the tile that moves
+    # Every round holds each move once, so a plan cut short still covers the moves evenly.
+    assert {planned.code for planned in plan[:8]} == set(codes) and {planned.number for planned in plan[:8]} == {0}
+    batch = BoxOptions(sim=True, moves="first_round", episodes=2, limit=10).plan()
+    assert len(batch) == 10 and len({planned.code for planned in batch}) == 8
+    with pytest.raises(SessionError, match="limit"):
+        BoxOptions(sim=True, moves="first_round", limit=0).plan()
+
+    # None of them is a copy of a LeBox-42 task: no test task starts with the plunger half way.
+    for planned in plan_suite(load_suite(None), 1):
+        start = planned.task.sample_start(random.Random(0))
+        assert start.get("plunger") != 2 and start.get("slider") != 2.5, planned.code
+
+    session = open_sim(tmp_path, moves="first_round")
+    starts = []
+    while session.begin():
+        starts.append(dict(session.start))
+        session.go(threaded=False)
+        session.end()
+    session.close()
+    assert len(starts) == 8 and all(start == starts[0] for start in starts)
+    assert starts[0] == {"switch": 0, "dial": 50, "plunger": 2, "slider": 2.5}
+
+
+def test_one_wording_can_be_kept_out_of_training(tmp_path):
+    from lebox.codes import task_from_codes
+
+    task = task_from_codes("B50 > B100")
+    train = {task.sample_instruction(random.Random(seed), "train") for seed in range(40)}
+    assert train == {"Set the blue valve to OPEN", "Open the blue valve fully"}
+    assert task.sample_instruction(part="held_out") == "Turn the blue valve all the way open"
+    assert len({task.sample_instruction(random.Random(seed)) for seed in range(40)}) == 3
+    session = open_sim(tmp_path, task="B50 > B100", episodes=6, wording="train")
+    said = set()
+    while session.begin():
+        said.add(session.instruction)
+        session.go(threaded=False)
+        record = session.end()
+    session.close()
+    assert said <= train and record["wording"] == "train"
+    with pytest.raises(SessionError, match="plain, varied, train, held_out"):
+        BoxOptions(sim=True, wording="fancy").plan()

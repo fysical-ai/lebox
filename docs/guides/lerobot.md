@@ -74,7 +74,21 @@ Other plans:
 --box.task="C0 A2 D4 AS B0" --box.episodes=20     # one task, twenty times
 --box.task=slider_to_3 --box.episodes=50          # a built-in task or a task file
 --box.wording=varied                              # a different wording of the instruction each time
+--box.wording=train                               # the same, but the last alternative is never used: test it later with held_out
+--box.limit=10                                    # stop after ten episodes of the plan: a test batch
 ```
+
+### A first round for language-conditioned policies
+
+```bash
+--box.moves=first_round --box.episodes=50 --box.wording=train --tail_s=2
+```
+
+Eight moves, the same as `mid_to_end`, but the box sets **all four** modules before every episode: switch at O, valve at 50, plunger half way, slider at 2.5. Every episode then starts from the same scene, and only the instruction says which of the eight moves is wanted. No LeBox-42 task starts with the plunger half way or the slider at 2.5, so none of these episodes copies a test task. Each round holds every move once, in a shuffled order.
+
+`--tail_s=2` keeps recording for two seconds after the box sees the task done ("Done. Back to the start." is read out), so the demonstration includes letting go and returning to the start pose. The score is fixed at the moment the task is done.
+
+Start every episode from the same raised arm pose, one from which the camera sees the whole board; the "Move the arm clear" pause is the time to go there. The software does not check the pose. Not yet run on hardware.
 
 `--box.resume_results=true` together with LeRobot's `--resume=true` is meant to carry on an interrupted session, skipping the moves already in `--box.out`. That combination has not been tested.
 

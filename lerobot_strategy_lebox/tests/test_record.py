@@ -55,6 +55,7 @@ class Operator:
         self.session = session
         self.calls = []
         self.script = []  # per recorded episode: what the person does
+        self.tails = []  # how long each solved episode went on being recorded after the box saw it done
 
     def __call__(self, *, events, dataset=None, control_time_s=None, single_task=None, **rest):
         self.calls.append(("record" if dataset is not None else "clear", control_time_s, single_task))
@@ -73,9 +74,14 @@ class Operator:
             events["stop_recording"] = True
             return
         deadline = time.monotonic() + (2.5 if action == "idle" else 10.0)
+        began = done_at = time.monotonic()
         while not events["exit_early"] and time.monotonic() < deadline:
             dataset.add_frame({"task": single_task})
+            if not self.session.done:
+                done_at = time.monotonic()
             time.sleep(0.01)
+        if action == "solve" and done_at > began:
+            self.tails.append(time.monotonic() - done_at)
 
 
 def lerobot_record_stand_in(session_holder, saved):
@@ -224,3 +230,17 @@ def test_another_lerobot_version_is_refused(monkeypatch):
     monkeypatch.setattr(module.importlib.metadata, "version", lambda name: "0.8.0")
     with pytest.raises(RuntimeError, match="written for LeRobot 0.7"):
         module._check_lerobot()
+
+
+def test_a_first_round_test_batch_with_the_way_back_recorded(recording):
+    cfg, operator, saved, records = recording(
+        "--box.moves=first_round", "--box.episodes=2", "--box.limit=10", "--box.wording=train", "--tail_s=0.6"
+    )
+    assert cfg.dataset.num_episodes == 10 and len(saved) == 10 and len({record["code"] for record in records}) == 8
+    assert all(record["result"]["success"] and record["wording"] == "train" for record in records)
+    assert all(record["start"] == records[0]["start"] for record in records)  # the same scene every time
+    assert operator.calls[0][1] == 25.6  # the time limit, the margin and the tail
+    assert operator.tails and min(operator.tails) >= 0.5  # recording went on after the task was done
+    assert all(record["result"]["duration_s"] < 5 for record in records)  # the score is fixed when the task is done
+    with pytest.raises(Exception):
+        parse("--tail_s=-1")  # draccus wraps the ValueError
