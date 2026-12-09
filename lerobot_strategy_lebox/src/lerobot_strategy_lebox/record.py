@@ -11,7 +11,9 @@ episode:
 A demonstration that did not complete the task is left out of the dataset and
 the session moves on to the next one, so the dataset holds successful
 episodes only. ``--attempts=3`` gives each one three tries first, and
-``--keep_failed=true`` keeps the failed ones too. By default the plan is
+``--keep_failed=true`` keeps the failed ones too. ``--tail_s=2`` keeps
+recording for two seconds after the task is done, for the way back to the
+start pose. By default the plan is
 every single move between two standard states, the training set for the
 LeBox Standard Test; ``--box.moves=mid_to_end`` is a smaller, easier first
 round.
@@ -59,6 +61,10 @@ class LeboxRecordConfig(RecordConfig):
     """How many tries each demonstration gets. After the last failed try the session moves on to the next one."""
     keep_failed: bool = False
     """Keep demonstrations that did not complete the task in the dataset."""
+    tail_s: float = 0.0
+    """Keep recording this long after the box sees the task done, so that the demonstration
+    includes the arm letting go and going back to its start pose. The score is fixed at the
+    moment the task is done; what happens in the tail does not change it."""
 
     def __post_init__(self):
         super().__post_init__()
@@ -66,6 +72,8 @@ class LeboxRecordConfig(RecordConfig):
             self.box.moves = "all"  # the default plan: every single move between standard states
         if self.attempts < 1:
             raise ValueError("attempts must be at least 1")
+        if self.tail_s < 0:
+            raise ValueError("tail_s cannot be negative")
 
 
 def _check_lerobot() -> None:
@@ -122,6 +130,12 @@ def box_loop(original, session: BoxSession, cfg: LeboxRecordConfig):
         def watch() -> None:
             while not over.wait(0.02):
                 if session.done:
+                    snapshot = session.snapshot
+                    solved = snapshot is not None and snapshot.t < planned.task.timeout_s
+                    if cfg.tail_s > 0 and solved:
+                        log_say("Done. Back to the start.", cfg.play_sounds)
+                        if over.wait(cfg.tail_s):
+                            return
                     events["exit_early"] = True  # ends LeRobot's loop on its next tick
                     return
 
@@ -131,7 +145,7 @@ def box_loop(original, session: BoxSession, cfg: LeboxRecordConfig):
             original(
                 events=events,
                 dataset=dataset,
-                control_time_s=planned.task.timeout_s + 5.0,
+                control_time_s=planned.task.timeout_s + 5.0 + cfg.tail_s,
                 single_task=session.instruction,
                 **rest,
             )

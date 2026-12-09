@@ -261,3 +261,46 @@ def test_a_missing_calibration_stops_the_run_before_the_policy_starts(tmp_path, 
     with pytest.raises(Exception, match="lebox calibrate --port /dev/ttyACM1"):
         strategy.setup(rig.ctx)
     rig.ctx.policy.inference.start.assert_not_called()
+
+
+def test_every_episode_can_start_from_a_pose_read_from_the_demonstrations(tmp_path, monkeypatch):
+    import json
+
+    from lerobot_strategy_lebox.start_pose import pose_from_first_frames
+
+    pose, spread = pose_from_first_frames(["a.pos", "b.pos"], [[10.0, -5.0], [12.0, -5.0], [50.0, -4.0]])
+    assert pose == {"a.pos": 12.0, "b.pos": -5.0} and spread == {
+        "a.pos": 40.0,
+        "b.pos": 1.0,
+    }  # the median, not the mean
+    with pytest.raises(ValueError, match="one row"):
+        pose_from_first_frames(["a.pos", "b.pos"], [[1.0, 2.0, 3.0]])
+
+    file = tmp_path / "start_pose.json"
+    file.write_text(json.dumps({"dataset": "user/demos", "episodes": 3, "pose": pose}))
+    cfg = parse(
+        "--strategy.sim=true", f"--strategy.out={tmp_path / 'run'}", "--strategy.task=D1 > D3", "--strategy.episodes=2",
+        f"--strategy.start_pose={file}",
+    )  # fmt: skip
+    strategy = create_strategy(cfg)
+    rig = Rig(strategy, monkeypatch)
+    rest = {"a.pos": 0.0, "b.pos": 90.0}
+    rig.ctx.hardware.initial_position = dict(rest)
+    targets = []
+    monkeypatch.setattr(
+        LeboxStrategy,
+        "return_to_initial_position",
+        staticmethod(
+            lambda hw, duration_s=3.0, fps=50: targets.append((dict(hw.initial_position), duration_s)) or True
+        ),
+    )
+    run(strategy, rig)
+    assert targets == [(pose, 4.0), (pose, 2.0)]  # the first move there is the slow one
+    assert rig.ctx.hardware.initial_position == rest  # LeRobot's shutdown takes the arm back to where it rested
+
+    file.write_text(json.dumps({"pose": {"a.pos": 1.0}}))
+    cfg = parse("--strategy.sim=true", f"--strategy.out={tmp_path / 'other'}", f"--strategy.start_pose={file}")
+    rig = Rig(create_strategy(cfg), monkeypatch)
+    rig.ctx.hardware.initial_position = dict(rest)
+    with pytest.raises(ValueError, match="exactly the arm's joints"):
+        rig.strategy.setup(rig.ctx)

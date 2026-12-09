@@ -87,11 +87,23 @@ def plan_task(task: Task, episodes: int = 1, seed: int = 0, code: str | None = N
     return [Planned(task, code, number, episode_seed(seed, code, number)) for number in range(episodes)]
 
 
-MOVE_SETS = ("all", "mid_to_end", "end_to_end", "end_to_mid")
+WORDINGS = {"plain": "", "varied": "all", "train": "train", "held_out": "held_out"}
+"""How an episode's instruction is chosen: ``plain`` is the plain sentence every time; ``varied``
+picks among all the alternative wordings; ``train`` picks among all but the last alternative, and
+``held_out`` gives that last one, so a policy can be tested on a wording it was never trained on."""
+
+MOVE_SETS = ("all", "mid_to_end", "end_to_end", "end_to_mid", "first_round")
 """Which single moves to plan. ``all``: every move between two standard states of one tile.
 ``mid_to_end``: from the middle state to each end, the easiest to do by hand because every move
 finishes against a stop. ``end_to_end``: from one end to the other. ``end_to_mid``: from each end
-to the middle state, the hardest, because the move has to stop on a mark."""
+to the middle state, the hardest, because the move has to stop on a mark. ``first_round``: the
+``mid_to_end`` moves with the whole board set to ``FIRST_ROUND_START`` before every episode, so
+that all eight episodes begin from the same scene and only the instruction tells them apart."""
+
+FIRST_ROUND_START = "A0 B50 C2 D2.5"
+"""Where every tile starts in the ``first_round`` moves: each at the middle of its travel, except
+the slider at 2.5. No LeBox-42 task starts with the plunger half way or the slider at 2.5, so no
+``first_round`` episode is a copy of a test task."""
 
 
 def move_codes(which: str = "all", specs: Iterable[ModuleSpec] = DEFAULT_MODULES) -> list[str]:
@@ -112,6 +124,8 @@ def move_codes(which: str = "all", specs: Iterable[ModuleSpec] = DEFAULT_MODULES
             codes += [f"{start} > {goal}" for start in names for goal in names if start != goal]
         elif which == "end_to_end":
             codes += [f"{low} > {high}", f"{high} > {low}"]
+        elif which == "first_round":
+            codes += [f"{FIRST_ROUND_START} > {low}", f"{FIRST_ROUND_START} > {high}"]
         elif middle is not None and which == "mid_to_end":
             codes += [f"{middle} > {low}", f"{middle} > {high}"]
         elif middle is not None:
@@ -122,19 +136,32 @@ def move_codes(which: str = "all", specs: Iterable[ModuleSpec] = DEFAULT_MODULES
 def plan_moves(
     repeats: int = 1, seed: int = 0, specs: Iterable[ModuleSpec] = DEFAULT_MODULES, which: str = "all"
 ) -> list[Planned]:
-    """A set of single moves (see ``MOVE_SETS``), each ``repeats`` times, in a shuffled order.
+    """A set of single moves (see ``MOVE_SETS``), each ``repeats`` times, shuffled round by round.
 
-    The moves are the building blocks of the standard test's longer tasks, so
-    they make a training set: demonstrate each move, then test on sequences.
+    Every round holds each move once, in its own shuffled order, so a plan
+    cut short still covers the moves evenly. The moves are the building
+    blocks of the standard test's longer tasks, so they make a training set:
+    demonstrate each move, then test on sequences.
     """
     from .codes import task_from_codes
 
-    planned = [
-        Planned(task_from_codes(code), code, number, episode_seed(seed, code, number), "moves", code[0])
-        for number in range(repeats)
-        for code in move_codes(which, specs)
-    ]
-    random.Random(seed).shuffle(planned)
+    rng = random.Random(seed)
+    planned = []
+    for number in range(repeats):
+        one_round = [
+            # The group is the tile the move acts on: the letter of the step, not of the start state.
+            Planned(
+                task_from_codes(code),
+                code,
+                number,
+                episode_seed(seed, code, number),
+                "moves",
+                code.rpartition(">")[2].strip()[0],
+            )
+            for code in move_codes(which, specs)
+        ]
+        rng.shuffle(one_round)
+        planned += one_round
     return planned
 
 
@@ -158,6 +185,7 @@ class BoxSession:
         clock: Clock | None = None,
         settings: MotionSettings = MotionSettings(),
         varied_wording: bool = False,
+        wording: str | None = None,
         save_traces: bool = True,
         resume: bool = False,
         hz: float = 30.0,
@@ -170,7 +198,9 @@ class BoxSession:
         # simulated box inside a real robot loop: its servos move in simulated time, the robot in real time.
         self._score_clock = score_clock or self._clock
         self._settings = settings
-        self._varied = varied_wording
+        self._wording = wording or ("varied" if varied_wording else "plain")
+        if self._wording not in WORDINGS:
+            raise SessionError(f"wording must be one of {', '.join(WORDINGS)}; got '{self._wording}'")
         self._save_traces = save_traces
         self._hz = hz
         self.records: list[dict] = []
@@ -244,7 +274,10 @@ class BoxSession:
         planned = self._plan[0]
         rng = random.Random(planned.seed)
         start = planned.task.sample_start(rng)
-        instruction = planned.task.sample_instruction(rng) if self._varied else planned.task.instruction
+        if self._wording == "plain":
+            instruction = planned.task.instruction
+        else:
+            instruction = planned.task.sample_instruction(rng, WORDINGS[self._wording])
         self.board.reset(start, self._settings, self._clock)
         self._plan.pop(0)
         self._planned, self.start, self.instruction = planned, start, instruction
@@ -368,13 +401,14 @@ class BoxSession:
             planned.task,
             planned.number,
             planned.seed,
-            self._varied,
+            self._wording != "plain",
             self.instruction,
             self.start,
             result,
             id=planned.id,
             pose=planned.pose,
         )
+        record["wording"] = self._wording
         if self._save_traces:
             trace = self.out / "traces" / trace_name(planned.level, planned.group, planned.code, planned.number)
             save_trace(trace, samples)
@@ -432,22 +466,29 @@ class BoxOptions:
     episodes: int | None = None
     """Episodes per task (default: the suite's own number, or 1)."""
     wording: str = "plain"
-    """``plain`` gives every episode the plain sentence; ``varied`` picks among the alternatives."""
+    """``plain`` gives every episode the plain sentence; ``varied`` picks among the alternatives;
+    ``train`` picks among all but the last alternative and ``held_out`` gives that last one."""
+    limit: int | None = None
+    """Stop after this many episodes of the plan: a short test batch."""
     torque: int = 150
     """Torque limit for resets, per mille."""
     seed: int = 0
     """Seed for a single task or the moves; a suite carries its own."""
 
     def plan(self) -> list[Planned]:
-        if self.wording not in ("plain", "varied"):
-            raise SessionError(f"wording must be 'plain' or 'varied', got '{self.wording}'")
+        if self.wording not in WORDINGS:
+            raise SessionError(f"wording must be one of {', '.join(WORDINGS)}; got '{self.wording}'")
         if sum([self.task is not None, self.moves is not None, self.suite is not None]) > 1:
             raise SessionError("give one of task, moves or suite")
+        if self.limit is not None and self.limit < 1:
+            raise SessionError("limit must be at least 1")
         if self.task is not None:
-            return plan_task(find_task(self.task), self.episodes or 1, self.seed, self.task)
-        if self.moves is not None:
-            return plan_moves(self.episodes or 1, self.seed, which=self.moves)
-        return plan_suite(load_suite(self.suite), self.episodes, self.levels or None)
+            plan = plan_task(find_task(self.task), self.episodes or 1, self.seed, self.task)
+        elif self.moves is not None:
+            plan = plan_moves(self.episodes or 1, self.seed, which=self.moves)
+        else:
+            plan = plan_suite(load_suite(self.suite), self.episodes, self.levels or None)
+        return plan[: self.limit]
 
     def open(self) -> BoxSession:
         """Open the box (or the simulated one) and return a session over the planned episodes."""
@@ -489,7 +530,7 @@ class BoxOptions:
             self.out,
             clock,
             settings,
-            varied_wording=self.wording == "varied",
+            wording=self.wording,
             resume=self.resume_results,
             score_clock=score_clock,
         )

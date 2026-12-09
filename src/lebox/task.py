@@ -62,7 +62,7 @@ from __future__ import annotations
 
 import random
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
@@ -218,12 +218,25 @@ class Task:
             return self.instructions[0]
         return _compose([step.say[0] if step.say else self.plain_wording(step) for step in self.steps])
 
-    def sample_instruction(self, rng: random.Random | None = None) -> str:
-        """One wording of the whole task, picked from the alternatives given."""
+    def sample_instruction(self, rng: random.Random | None = None, part: str = "all") -> str:
+        """One wording of the whole task, picked from the alternatives given.
+
+        ``part`` splits the alternatives so that a wording can be kept out of
+        training: ``train`` picks among all but the last alternative,
+        ``held_out`` gives the last one, ``all`` picks among every one.
+        """
+        if part not in ("all", "train", "held_out"):
+            raise TaskError(f"part must be all, train or held_out; got '{part}'")
         rng = rng or random.Random()
+
+        def pick(options: Sequence[str]) -> str:
+            if part == "held_out":
+                return options[-1]
+            return rng.choice(options[:-1] if part == "train" and len(options) > 1 else options)
+
         if self.instructions:
-            return rng.choice(self.instructions)
-        return _compose([rng.choice(step.say) if step.say else self.plain_wording(step) for step in self.steps])
+            return pick(self.instructions)
+        return _compose([pick(step.say) if step.say else self.plain_wording(step) for step in self.steps])
 
     def plain_wording(self, step: Step) -> str:
         """A plain sentence for a step, generated from the step itself."""
