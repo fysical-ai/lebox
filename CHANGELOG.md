@@ -11,6 +11,7 @@ A change to a frozen standard test, to scoring, or to the step codes makes new r
 - `--box.wording=train` and `held_out`: keep the last alternative wording of every step out of training and test on it later. Results record which was used.
 - `--box.limit=N`: stop after N episodes of the plan.
 - `lebox-record --tail_s`: keep recording after the task is done, for the way back to the start pose.
+- `--strategy.start_pose`: a rollout starts every episode from a pose file instead of from wherever the arm was at start-up; `python -m lerobot_strategy_lebox.start_pose` writes that file from the first frames of a recorded dataset.
 
 ### Changed
 - The moves plans are shuffled round by round: every round holds each move once. The order for a given seed differs from 0.1.0.

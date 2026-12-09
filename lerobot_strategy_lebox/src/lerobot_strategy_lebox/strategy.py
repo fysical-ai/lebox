@@ -19,9 +19,12 @@ Written against LeRobot 0.7. Not yet run with a real arm and box.
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
+import math
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
@@ -64,9 +67,34 @@ class LeboxStrategyConfig(RolloutStrategyConfig, BoxOptions):
     Start the run with the arm clear of the box."""
     park_s: float = 2.0
     """How long that move takes."""
+    start_pose: str | None = None
+    """A JSON file of joint positions, as ``python -m lerobot_strategy_lebox.start_pose`` writes it.
+    With it, the arm goes to that pose before every box reset instead of to the pose it had at
+    start-up, so every episode begins where the demonstrations began. The first move there takes
+    ``start_pose_s``; at the end of the run the arm goes back to where it was at start-up."""
+    start_pose_s: float = 4.0
+    """How long the first move to ``start_pose`` takes: it may be a long way from where the arm rests."""
 
     def extra_dataset_features(self) -> dict[str, dict]:
         return {STATE_COLUMN: {"dtype": "float32", "shape": (len(MODULE_NAMES),), "names": list(MODULE_NAMES)}}
+
+
+def load_start_pose(path: str | Path, joints: dict[str, float]) -> dict[str, float]:
+    """The joint positions in a start-pose file, checked against the arm's own joints."""
+    try:
+        pose = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read the start pose {path}: {exc}") from None
+    pose = pose.get("pose", pose) if isinstance(pose, dict) else pose
+    if not isinstance(pose, dict) or set(pose) != set(joints):
+        raise ValueError(
+            f"the start pose in {path} must give exactly the arm's joints ({', '.join(sorted(joints))}); "
+            f"it gives {', '.join(sorted(pose)) if isinstance(pose, dict) else type(pose).__name__}"
+        )
+    values = {name: float(value) for name, value in pose.items()}
+    if not all(math.isfinite(value) for value in values.values()):
+        raise ValueError(f"the start pose in {path} holds a value that is not a number")
+    return values
 
 
 class LeboxStrategy(RolloutStrategy):
@@ -77,6 +105,8 @@ class LeboxStrategy(RolloutStrategy):
         self._session: BoxSession | None = None
         self._listener = None
         self._events: dict[str, bool] | None = None
+        self._rest_pose: dict[str, float] | None = None
+        self._at_start_pose = False
 
     def setup(self, ctx: RolloutContext) -> None:
         # The box first: a missing calibration should stop the run before the policy is loaded onto the robot.
@@ -87,6 +117,15 @@ class LeboxStrategy(RolloutStrategy):
             self._session.skipped,
             self._session.out,
         )
+        self._rest_pose = None
+        self._at_start_pose = False
+        if self.config.start_pose:
+            at_connect = ctx.hardware.initial_position
+            if not at_connect:
+                raise RuntimeError("start_pose needs the arm's joint positions, and none were read at connect time")
+            self._rest_pose = dict(at_connect)
+            ctx.hardware.initial_position = load_start_pose(self.config.start_pose, at_connect)
+            logger.info("LeBox: every episode starts from the pose in %s", self.config.start_pose)
         self._init_engine(ctx)
         self._listener, self._events = init_keyboard_listener()
         logger.info("LeBox strategy ready")
@@ -108,7 +147,10 @@ class LeboxStrategy(RolloutStrategy):
             try:
                 while session.remaining and not events["stop_recording"] and not ctx.runtime.shutdown_event.is_set():
                     if self.config.park:
-                        self.return_to_initial_position(hw=ctx.hardware, duration_s=self.config.park_s)
+                        first = self._rest_pose is not None and not self._at_start_pose
+                        duration = max(self.config.park_s, self.config.start_pose_s) if first else self.config.park_s
+                        self.return_to_initial_position(hw=ctx.hardware, duration_s=duration)
+                        self._at_start_pose = True
                     try:
                         planned = session.begin()
                     except MotionError as exc:
@@ -158,6 +200,9 @@ class LeboxStrategy(RolloutStrategy):
                         dataset.save_episode()
                     timer.log_episode_summary(f"{planned.code} episode {planned.number}")
             finally:
+                if self._rest_pose is not None:
+                    # LeRobot's own shutdown returns the arm to "its initial position": make that where it rested.
+                    ctx.hardware.initial_position = self._rest_pose
                 timer.log_run_summary()
                 if dataset is not None:
                     # Keep whatever was buffered if the loop ended on an exception; raises when there is nothing.

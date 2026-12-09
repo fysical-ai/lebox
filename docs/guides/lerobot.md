@@ -128,6 +128,7 @@ Useful flags:
 | `--strategy.wording=varied` | alternative wordings instead of the plain sentence |
 | `--strategy.resume_results=true` | carry on a run that stopped, skipping the episodes already in `--strategy.out` |
 | `--strategy.park=false` | do not move the arm back to its start pose before each reset |
+| `--strategy.start_pose=~/.lebox/start_pose.json` | start every episode from the pose in this file, not from where the arm was at start-up. `python -m lerobot_strategy_lebox.start_pose <dataset> ~/.lebox/start_pose.json` writes it from the first frame of every recorded episode. Not yet run on hardware |
 | `--strategy.sim=true` | no box connected: a dry run of everything else. Every episode ends at its time limit |
 | `--dataset.repo_id=$HF_USER/rollout_my_policy` | also record the episodes as a LeRobot dataset, with the `lebox.state` column |
 
