@@ -6,6 +6,9 @@ A change to a frozen standard test, to scoring, or to the step codes makes new r
 
 ## [Unreleased]
 
+### Hardware
+- The v0.2 print files (26 STL files, 33 parts) and their print list, in `hardware/v0.2/`. STEP files, CAD scripts and the XY-R stage are not included yet.
+
 ## [0.1.0] - 2026-12-07
 
 The first release: everything the first box has run on, packaged for rigs.

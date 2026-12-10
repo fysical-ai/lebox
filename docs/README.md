@@ -14,4 +14,4 @@
 | **Design** | |
 | [design/software-spec.md](design/software-spec.md) | The software design record (November 2026) and the reasoning behind it |
 
-The hardware design, the print files and the paper: [arXiv 2612.02474](https://arxiv.org/abs/2612.02474).
+The print files: [hardware/](../hardware/). The hardware design and the paper: [arXiv 2612.02474](https://arxiv.org/abs/2612.02474).

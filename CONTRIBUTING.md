@@ -23,6 +23,7 @@ Everything in the core package runs on the simulated board (`--sim`), so no hard
 | `tests/` | core tests; `fake_serial.py` emulates servos on the bus |
 | `lerobot_strategy_lebox/` | the LeRobot 0.7 plugin, a distribution of its own (LeRobot finds it by name) |
 | `deploy/` | files for setting up a rig |
+| `hardware/` | print files for the box, by design version |
 | `docs/` | guides, hardware procedures, results and the design record |
 
 ## Rules for changes
