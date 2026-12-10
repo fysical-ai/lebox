@@ -1,0 +1,27 @@
+file,quantity,colour,visible,orientation as supplied,supports,"size mm (x, y, height)",volume each cm3,volume total cm3,note
+switch_tile__1x__grey.stl,1,grey,seen,faceplate down,none expected,111 x 111 x 71,141.6,141.6,
+dial_tile__1x__grey.stl,1,grey,seen,faceplate down,none expected,111 x 111 x 71,147.0,147.0,
+plunger_tile__1x__grey.stl,1,grey,seen,faceplate down,none expected,111 x 111 x 71,152.0,152.0,
+slider_tile__1x__grey.stl,1,grey,seen,faceplate down,none expected,111 x 111 x 71,148.1,148.1,
+frame_rear_rail_lebox__1x__grey.stl,1,grey,seen,top edge down,where the slicer needs them (as for the BusyBox original),200 x 16 x 75,152.1,152.1,
+frame_front_rail_lebox__1x__grey.stl,1,grey,seen,top edge down,where the slicer needs them (as for the BusyBox original),200 x 16 x 75,155.1,155.1,
+frame_side_lebox__2x__grey.stl,2,grey,seen,top edge down,where the slicer needs them (as for the BusyBox original),200 x 53 x 75,225.4,450.8,left and right side are the same part
+frame_base_tray_busybox__4x__grey.stl,4,grey,seen,"floor on the bed, as supplied",none,100 x 100 x 14,52.4,209.4,"Microsoft BusyBox Box_Bottom, unchanged"
+plunger_collar__1x__grey.stl,1,grey,seen,"top face down, spigot up",none,30 x 30 x 5,1.5,1.5,
+switch_servo_cassette__1x__grey.stl,1,grey,hidden,drive-side open end on the bed,none expected (the screw strip bridges 25 mm at the top),60 x 54 x 32,20.0,20.0,
+dial_servo_cup__1x__grey.stl,1,grey,hidden,mouth (flange) on the bed,none expected (rear plate bridges 25 mm),57 x 51 x 31,17.6,17.6,
+plunger_servo_cassette__1x__grey.stl,1,grey,hidden,rear plate on the bed,none expected,60 x 37 x 55,25.7,25.7,
+slider_servo_cassette__1x__grey.stl,1,grey,hidden,rear plate on the bed,none expected,55 x 54 x 33,21.6,21.6,
+slider_sector_gear__1x__grey.stl,1,grey,hidden,"flat, screw pocket up",none,50 x 50 x 7,8.3,8.3,functional part: extra walls / infill
+plunger_sector_gear__1x__grey.stl,1,grey,hidden,"flat, screw pocket up",none,49 x 30 x 6,4.8,4.8,functional part: extra walls / infill
+dial_hub__1x__grey.stl,1,grey,hidden,top face down,none (3 mm floor bridges 20 mm),35 x 24 x 10,2.3,2.3,functional part: extra walls / infill
+mount_foot__4x__dark-grey.stl,4,dark-grey,seen,plate on the bed,"yes, two small ones under the pegs",90 x 41 x 18,19.8,79.0,functional part: extra walls / infill
+mount_tie_bar__1x__dark-grey.stl,1,dark-grey,seen,"flat, pegs and ribs up",none,132 x 112 x 20,56.0,56.0,functional part: extra walls / infill
+switch_handle__1x__black.stl,1,black,seen,lying on its side,"yes, under the arms and crossbar (5.4 mm)",85 x 46 x 23,13.5,13.5,functional part: extra walls / infill
+plunger_knob_neck__1x__black.stl,1,black,seen,flange down,none expected (the top flare overhangs 53 degrees),30 x 30 x 24,6.6,6.6,functional part: extra walls / infill
+dial_valve_handle__1x__blue.stl,1,blue,seen,top face down,"yes, under the round boss",50 x 30 x 25,9.5,9.5,functional part: extra walls / infill
+plunger_knob_head__1x__red.stl,1,red,seen,"dome up, standing on its stem","yes, under the head (16 mm)",41 x 41 x 28,12.2,12.2,functional part: extra walls / infill
+plunger_knob_plug__1x__red.stl,1,red,seen,upright,none,6 x 6 x 23,0.7,0.7,
+slider_cap__1x__white.stl,1,white,seen,"as it sits on the tile, skirt down",none (the stem pocket bridges 4 mm),20 x 16 x 16,2.7,2.7,
+slider_carriage__1x__white.stl,1,white,mostly hidden,"lying on a long side, rack teeth upright","yes, a 2 mm pad under the stem",56 x 23 x 8,3.2,3.2,functional part: extra walls / infill
+plunger_rod__1x__yellow.stl,1,yellow,top 20 mm seen,"lying on its side, rack teeth upright","yes, under the round along its length",67 x 20 x 20,17.9,17.9,functional part: extra walls / infill

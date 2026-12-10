@@ -51,6 +51,8 @@ The backgrounds of these two photos were removed; the box and the arms are as ph
 |---|---|
 | ![LeBox from the valve side: markings CLOSED to OPEN around the valve, I, O and II beside the switch, 1 to 5 along the slider](docs/images/lebox-tiles-on.png) | ![The same view with the tiles removed, showing the four servos](docs/images/lebox-tiles-off.png) |
 
+The print files for v0.2 are in [hardware/v0.2/](hardware/v0.2/): 26 STL files with a print list.
+
 An XY-R stage that carries the box and moves it sideways, towards and away from the arm, and round its vertical axis is designed and not yet built. It will let a policy be tested with the board in places it never saw in training. This software does not drive it yet.
 
 ## Status
@@ -301,4 +303,4 @@ If you use LeBox, please cite [the paper](https://arxiv.org/abs/2612.02474); [CI
 
 ## Licence
 
-MIT. The LeBox hardware builds on Microsoft's BusyBox (MIT) and on the SO-ARM100 (Apache-2.0); their licence texts ship with the hardware files.
+MIT. The LeBox hardware builds on Microsoft's BusyBox (MIT) and on the SO-ARM100 (Apache-2.0); the print files in [hardware/](hardware/) come with the BusyBox licence text.
